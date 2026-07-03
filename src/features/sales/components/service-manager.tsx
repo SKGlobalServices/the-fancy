@@ -152,47 +152,45 @@ export function ServiceManager({ open, onOpenChange }: ServiceManagerProps) {
                   </p>
                 </div>
               ) : (
-                <ScrollArea className="max-h-[300px]">
-                  <div className="space-y-2">
-                    {areas.map((area) => (
-                      <div
-                        key={area.id}
-                        className="flex items-center justify-between rounded-lg border p-3"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <GripVertical className="h-4 w-4 text-muted-foreground shrink-0" />
-                          <span className="text-sm font-medium truncate">{area.name}</span>
-                          <Badge variant="outline" className="text-xs">
-                            #{area.sortOrder}
-                          </Badge>
-                        </div>
-                        <div className="flex gap-1 ml-2 shrink-0">
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-8 w-8"
-                            onClick={() => {
-                              setEditingArea(area);
-                              setShowAreaForm(true);
-                            }}
-                            aria-label={common("edit")}
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-8 w-8 text-destructive"
-                            onClick={() => setDeletingArea(area)}
-                            aria-label={common("delete")}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
+                <div className="max-h-[300px] overflow-y-auto space-y-2">
+                  {areas.map((area) => (
+                    <div
+                      key={area.id}
+                      className="flex items-center justify-between rounded-lg border p-3"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <GripVertical className="h-4 w-4 text-muted-foreground shrink-0" />
+                        <span className="text-sm font-medium truncate">{area.name}</span>
+                        <Badge variant="outline" className="text-xs">
+                          #{area.sortOrder}
+                        </Badge>
                       </div>
-                    ))}
-                  </div>
-                </ScrollArea>
+                      <div className="flex gap-1 ml-2 shrink-0">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8"
+                          onClick={() => {
+                            setEditingArea(area);
+                            setShowAreaForm(true);
+                          }}
+                          aria-label={common("edit")}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8 text-destructive"
+                          onClick={() => setDeletingArea(area)}
+                          aria-label={common("delete")}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               )}
             </TabsContent>
 
@@ -223,57 +221,55 @@ export function ServiceManager({ open, onOpenChange }: ServiceManagerProps) {
                   </p>
                 </div>
               ) : (
-                <ScrollArea className="max-h-[300px]">
-                  <div className="space-y-2">
-                    {types.map((type) => {
-                      const area = areas.find((a) => a.id === type.areaId);
-                      return (
-                        <div
-                          key={type.id}
-                          className="flex items-center justify-between rounded-lg border p-3"
-                        >
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm font-medium truncate">
-                                {type.name}
-                              </span>
-                              {type.isMakeup && (
-                                <Sparkles className="h-3.5 w-3.5 text-pink-500 shrink-0" />
-                              )}
-                            </div>
-                            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                              {area && <span>{area.name}</span>}
-                              <span>{formatCurrency(type.price, locale)}</span>
-                            </div>
+                <div className="max-h-[300px] overflow-y-auto space-y-2">
+                  {types.map((type) => {
+                    const area = areas.find((a) => a.id === type.areaId);
+                    return (
+                      <div
+                        key={type.id}
+                        className="flex items-center justify-between rounded-lg border p-3"
+                      >
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-medium truncate">
+                              {type.name}
+                            </span>
+                            {type.isMakeup && (
+                              <Sparkles className="h-3.5 w-3.5 text-pink-500 shrink-0" />
+                            )}
                           </div>
-                          <div className="flex gap-1 ml-2 shrink-0">
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-8 w-8"
-                              onClick={() => {
-                                setEditingType(type);
-                                setShowTypeForm(true);
-                              }}
-                              aria-label={common("edit")}
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-8 w-8 text-destructive"
-                              onClick={() => setDeletingType(type)}
-                              aria-label={common("delete")}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                            {area && <span>{area.name}</span>}
+                            <span>{formatCurrency(type.price, locale)}</span>
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
-                </ScrollArea>
+                        <div className="flex gap-1 ml-2 shrink-0">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8"
+                            onClick={() => {
+                              setEditingType(type);
+                              setShowTypeForm(true);
+                            }}
+                            aria-label={common("edit")}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8 text-destructive"
+                            onClick={() => setDeletingType(type)}
+                            aria-label={common("delete")}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </TabsContent>
           </Tabs>
