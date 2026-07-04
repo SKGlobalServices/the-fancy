@@ -44,6 +44,7 @@
     "expenses": "Gastos",
     "sales": "Ventas",
     "payroll": "Nómina",
+    "debts": "Deudas",
     "users": "Usuarios",
     "role": "Rol"
   },
@@ -508,6 +509,76 @@
       "passwordMin": "La contraseña debe tener al menos 6 caracteres",
       "displayNameRequired": "El nombre visible es obligatorio",
       "rolePermission": "No tenés permiso para asignar este rol"
+    }
+  },
+  "debts": {
+    "title": "Deudas",
+    "description": "Control de créditos y cuentas por cobrar",
+    "add": "Nueva deuda",
+    "recordPayment": "Pagar",
+    "writeOff": "Incobrable",
+    "statusPending": "Pendiente",
+    "statusPartial": "Parcial",
+    "statusPaid": "Pagada",
+    "statusOverdue": "Vencida",
+    "statusWrittenOff": "Incobrable",
+    "filterActive": "Activas",
+    "filterPaid": "Pagadas",
+    "filterWrittenOff": "Incobrables",
+    "filterAll": "Todas",
+    "empty": "No hay deudas registradas",
+    "summaryActive": "Deudas activas",
+    "summaryTotalDebt": "Total adeudado",
+    "summaryBalance": "Saldo pendiente",
+    "paymentHistory": "Historial de pagos",
+    "writeOffTitle": "¿Marcar como incobrable?",
+    "writeOffDesc": "Se marcará la deuda de {client} como incobrable. No se podrá registrar más pagos.",
+    "writeOffConfirm": "Marcar incobrable",
+    "deleteTitle": "¿Eliminar deuda?",
+    "deleteDesc": "Se eliminará la deuda de {client}.",
+    "deleteConfirm": "Eliminar",
+    "table": {
+      "client": "Cliente",
+      "total": "Total",
+      "paid": "Pagado",
+      "balance": "Saldo",
+      "dueDate": "Vencimiento",
+      "status": "Estado",
+      "actions": "Acciones",
+      "date": "Fecha",
+      "amount": "Monto",
+      "method": "Método",
+      "registeredBy": "Registrado por"
+    },
+    "form": {
+      "titleNew": "Nueva deuda",
+      "descNew": "Registrá una nueva deuda de cliente",
+      "client": "Cliente",
+      "clientPlaceholder": "Seleccioná un cliente",
+      "clientEmpty": "Primero creá un cliente",
+      "totalAmount": "Monto total",
+      "dueDate": "Fecha de vencimiento",
+      "dueDatePlaceholder": "Seleccioná una fecha",
+      "observations": "Observaciones",
+      "observationsPlaceholder": "Opcional",
+      "submitNew": "Guardar deuda"
+    },
+    "paymentForm": {
+      "title": "Registrar pago",
+      "desc": "Deuda de {client} — Saldo: {balance}",
+      "amount": "Monto del pago",
+      "date": "Fecha",
+      "method": "Método de pago",
+      "methodPlaceholder": "Seleccioná un método",
+      "registeredBy": "Registrado por",
+      "registeredByPlaceholder": "¿Quién recibe?",
+      "submit": "Registrar pago",
+      "paymentExceedsBalance": "El pago no puede superar el saldo pendiente"
+    },
+    "toast": {
+      "created": "Deuda creada",
+      "paymentRecorded": "Pago registrado",
+      "error": "Error al guardar"
     }
   }
 }

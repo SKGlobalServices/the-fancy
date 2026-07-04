@@ -10,6 +10,7 @@ import {
   LogOut,
   Receipt,
   ShoppingCart,
+  Landmark,
   Calculator,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -39,6 +40,12 @@ const navItems = [
     labelKey: "sidebar.payroll",
     href: "/dashboard/nomina",
     icon: Calculator,
+    requiredRole: null as string | null,
+  },
+  {
+    labelKey: "sidebar.debts",
+    href: "/dashboard/deudas",
+    icon: Landmark,
     requiredRole: null as string | null,
   },
   {
