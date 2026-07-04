@@ -178,6 +178,7 @@ export function SaleForm({ open, onOpenChange, sale }: SaleFormProps) {
       serviceAreaId,
       serviceTypeId,
       paymentMethod,
+      paymentFeePct,
       isCredit,
       observations: observations || undefined,
     });
