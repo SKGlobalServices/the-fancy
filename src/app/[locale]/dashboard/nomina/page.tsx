@@ -1,12 +1,13 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Calculator, ChevronDown, ChevronRight, DollarSign } from "lucide-react";
+import { Calculator, ChevronDown, ChevronRight, DollarSign, Download, Printer } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useLocale } from "next-intl";
 import { format } from "date-fns";
 import { enUS, es } from "date-fns/locale";
 
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Select,
@@ -130,6 +131,29 @@ function NominaPageContent() {
   const totalBase = employeeData.reduce((sum, e) => sum + e.totalCommissionBase, 0);
   const totalEmployee = employeeData.reduce((sum, e) => sum + e.employeeShare, 0);
   const totalBusiness = employeeData.reduce((sum, e) => sum + e.businessShare, 0);
+
+  function downloadCSV() {
+    const monthName = monthNames[selectedMonth];
+    const rows = [["Empleado", "Servicios", "Base Comisión", "Empleado (50%)", "Negocio (50%)"]];
+    for (const emp of employeeData) {
+      rows.push([
+        emp.employeeName,
+        String(emp.serviceCount),
+        emp.totalCommissionBase.toFixed(2),
+        emp.employeeShare.toFixed(2),
+        emp.businessShare.toFixed(2),
+      ]);
+    }
+    rows.push(["TOTAL", String(totalServices), totalBase.toFixed(2), totalEmployee.toFixed(2), totalBusiness.toFixed(2)]);
+    const csv = rows.map((r) => r.join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `nomina-${monthName}-${selectedYear}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   const columns = useMemo(
     () => [
@@ -280,6 +304,14 @@ function NominaPageContent() {
               ))}
             </SelectContent>
           </Select>
+          <Button variant="outline" size="sm" onClick={downloadCSV} disabled={employeeData.length === 0}>
+            <Download className="mr-2 h-4 w-4" />
+            CSV
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => window.print()} disabled={employeeData.length === 0}>
+            <Printer className="mr-2 h-4 w-4" />
+            {t("printReport")}
+          </Button>
         </div>
       </div>
 
