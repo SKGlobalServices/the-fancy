@@ -43,6 +43,7 @@
     "dashboard": "Dashboard",
     "expenses": "Gastos",
     "sales": "Ventas",
+    "payroll": "Nómina",
     "users": "Usuarios",
     "role": "Rol"
   },
@@ -164,6 +165,20 @@
       "fees": "Comisiones",
       "net": "Ingreso neto"
     },
+    "products": {
+      "title": "Productos",
+      "product": "Producto",
+      "quantity": "Cantidad",
+      "lineTotal": "Total línea",
+      "addProduct": "Agregar producto",
+      "removeProduct": "Quitar",
+      "productDiscount": "Descuento productos",
+      "commissionBase": "Base comisión",
+      "employeeShare": "Empleado (50%)",
+      "businessShare": "Negocio (50%)",
+      "noProducts": "Sin productos",
+      "selectProduct": "Seleccioná un producto"
+    },
     "columns": {
       "date": "Fecha",
       "client": "Cliente",
@@ -173,7 +188,11 @@
       "payment": "Pago",
       "amount": "Monto",
       "credit": "Crédito",
-      "makeup": "Maquillaje"
+      "makeup": "Maquillaje",
+      "productDiscount": "Desc. Prod.",
+      "commissionBase": "Base Com.",
+      "employeeShare": "Empleado",
+      "businessShare": "Negocio"
     },
     "filters": {
       "search": "Buscar ventas...",
@@ -222,6 +241,9 @@
       "paymentFee": "Comisión bancaria",
       "makeupLabel": "Servicio de maquillaje",
       "feeInfo": "Comisión bancaria: {fee}%",
+      "totalCharged": "Total cobrado",
+      "chargeFeeToClient": "Pasar comisión al cliente",
+      "chargeFeeToClientHint": "Al cliente se le cobra un {fee}% adicional",
       "isCredit": "Crédito",
       "isCreditHint": "El cliente paga a fin de mes",
       "observations": "Observaciones",
@@ -370,6 +392,26 @@
       "paymentMethodSave": "Error al guardar el método de pago",
       "paymentMethodDelete": "Error al desactivar el método de pago"
     }
+  },
+  "payroll": {
+    "title": "Nómina",
+    "description": "Comisiones y producción por empleado",
+    "employee": "Empleado",
+    "services": "Servicios",
+    "commissionBase": "Base Comisión",
+    "employeeShare": "Empleado (50%)",
+    "businessShare": "Negocio (50%)",
+    "total": "Total",
+    "noData": "No hay ventas en este período",
+    "summaryEmployees": "Empleados",
+    "summaryCommissions": "Comisiones",
+    "summaryServices": "Servicios",
+    "selectMonth": "Mes",
+    "selectYear": "Año",
+    "detailDate": "Fecha",
+    "detailClient": "Cliente",
+    "detailService": "Servicio",
+    "detailAmount": "Monto"
   },
   "categories": {
     "title": "Administrar categorías",

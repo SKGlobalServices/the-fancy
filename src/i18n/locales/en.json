@@ -43,6 +43,7 @@
     "dashboard": "Dashboard",
     "expenses": "Expenses",
     "sales": "Sales",
+    "payroll": "Payroll",
     "users": "Users",
     "role": "Role"
   },
@@ -164,6 +165,20 @@
       "fees": "Fees",
       "net": "Net Revenue"
     },
+    "products": {
+      "title": "Products",
+      "product": "Product",
+      "quantity": "Quantity",
+      "lineTotal": "Line Total",
+      "addProduct": "Add Product",
+      "removeProduct": "Remove",
+      "productDiscount": "Product Discount",
+      "commissionBase": "Commission Base",
+      "employeeShare": "Employee (50%)",
+      "businessShare": "Business (50%)",
+      "noProducts": "No products",
+      "selectProduct": "Select a product"
+    },
     "columns": {
       "date": "Date",
       "client": "Client",
@@ -173,7 +188,11 @@
       "payment": "Payment",
       "amount": "Amount",
       "credit": "Credit",
-      "makeup": "Makeup"
+      "makeup": "Makeup",
+      "productDiscount": "Prod. Disc.",
+      "commissionBase": "Comm. Base",
+      "employeeShare": "Employee",
+      "businessShare": "Business"
     },
     "filters": {
       "search": "Search sales...",
@@ -222,6 +241,9 @@
       "paymentFee": "Bank fee",
       "makeupLabel": "Makeup service",
       "feeInfo": "Bank fee: {fee}%",
+      "totalCharged": "Total charged",
+      "chargeFeeToClient": "Pass fee to client",
+      "chargeFeeToClientHint": "Client is charged an additional {fee}%",
       "isCredit": "Credit",
       "isCreditHint": "Client pays end of month",
       "observations": "Observations",
@@ -370,6 +392,26 @@
       "paymentMethodSave": "Failed to save payment method",
       "paymentMethodDelete": "Failed to deactivate payment method"
     }
+  },
+  "payroll": {
+    "title": "Payroll",
+    "description": "Commissions and production by employee",
+    "employee": "Employee",
+    "services": "Services",
+    "commissionBase": "Commission Base",
+    "employeeShare": "Employee (50%)",
+    "businessShare": "Business (50%)",
+    "total": "Total",
+    "noData": "No sales in this period",
+    "summaryEmployees": "Employees",
+    "summaryCommissions": "Commissions",
+    "summaryServices": "Services",
+    "selectMonth": "Month",
+    "selectYear": "Year",
+    "detailDate": "Date",
+    "detailClient": "Client",
+    "detailService": "Service",
+    "detailAmount": "Amount"
   },
   "categories": {
     "title": "Manage Categories",
