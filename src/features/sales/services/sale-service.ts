@@ -163,14 +163,19 @@ export async function updateSale(
     updatePayload.businessShare = derived.businessShare;
   }
 
-  // Re-compute totalCharged if chargeFeeToClient toggled
+  // Re-compute totalCharged when chargeFeeToClient toggles OR payment method changes
+  const amount = (existingData.amount as number) ?? 0;
+  const prevFeePct = (existingData.paymentFeePct as number) ?? 0;
+  const newFeePct = data.paymentFeePct ?? prevFeePct;
+  const wasChargeToClient = (existingData.chargeFeeToClient as boolean) ?? false;
+
   if (data.chargeFeeToClient !== undefined) {
-    const amount = (existingData.amount as number) ?? 0;
-    const feePct = (existingData.paymentFeePct as number) ?? 0;
     updatePayload.chargeFeeToClient = data.chargeFeeToClient;
     updatePayload.totalCharged = data.chargeFeeToClient
-      ? amount * (1 + feePct / 100)
+      ? amount * (1 + newFeePct / 100)
       : amount;
+  } else if (wasChargeToClient && data.paymentFeePct !== undefined && newFeePct !== prevFeePct) {
+    updatePayload.totalCharged = amount * (1 + newFeePct / 100);
   }
 
   await updateDoc(docRef, updatePayload);
