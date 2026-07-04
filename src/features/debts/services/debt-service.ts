@@ -40,6 +40,12 @@ export function listenDebts(
   );
 }
 
+function computeRequiresPaymentBeforeDay5(dueDate: Timestamp, isCredit?: boolean): boolean {
+  if (isCredit) return true;
+  const dayOfMonth = dueDate.toDate().getDate();
+  return dayOfMonth <= 5;
+}
+
 export async function createDebt(
   db: Firestore,
   data: DebtFormData,
@@ -55,6 +61,8 @@ export async function createDebt(
     payments: [],
     dueDate: data.dueDate,
     status: "active",
+    isCredit: data.isCredit ?? false,
+    requiresPaymentBeforeDay5: computeRequiresPaymentBeforeDay5(data.dueDate, data.isCredit),
     observations: data.observations ?? "",
     createdBy: userId,
     createdAt: now,

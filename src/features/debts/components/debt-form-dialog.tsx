@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { toast } from "sonner";
 import { Timestamp } from "firebase/firestore";
-import { CalendarIcon, Loader2 } from "lucide-react";
+import { CalendarIcon, Loader2, CreditCard } from "lucide-react";
 import { format } from "date-fns";
 import { enUS, es } from "date-fns/locale";
 import { useTranslations } from "next-intl";
@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 
 import { useDebts } from "../hooks/use-debts";
@@ -54,6 +55,7 @@ export function DebtFormDialog({ open, onOpenChange }: DebtFormDialogProps) {
   const [clientName, setClientName] = useState("");
   const [totalAmount, setTotalAmount] = useState("");
   const [dueDate, setDueDate] = useState<Date>(new Date());
+  const [isCredit, setIsCredit] = useState(false);
   const [observations, setObservations] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -71,6 +73,7 @@ export function DebtFormDialog({ open, onOpenChange }: DebtFormDialogProps) {
       setClientName("");
       setTotalAmount("");
       setDueDate(new Date());
+      setIsCredit(false);
       setObservations("");
       setErrors({});
     }
@@ -90,6 +93,7 @@ export function DebtFormDialog({ open, onOpenChange }: DebtFormDialogProps) {
       clientName,
       totalAmount: parseFloat(totalAmount),
       dueDate: Timestamp.fromDate(dueDate),
+      isCredit,
       observations: observations || undefined,
     });
 
@@ -163,6 +167,17 @@ export function DebtFormDialog({ open, onOpenChange }: DebtFormDialogProps) {
             {errors.totalAmount && (
               <p className="text-sm text-destructive">{errors.totalAmount}</p>
             )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="isCredit"
+              checked={isCredit}
+              onCheckedChange={(checked) => setIsCredit(checked === true)}
+            />
+            <Label htmlFor="isCredit" className="cursor-pointer text-sm font-normal">
+              {t("form.isCredit")}
+            </Label>
           </div>
 
           <div className="space-y-2">

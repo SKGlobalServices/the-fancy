@@ -42,6 +42,7 @@ import { enUS, es } from "date-fns/locale";
 
 import { useAuth } from "@/features/auth/hooks/use-auth";
 import { useDebts } from "@/features/debts/hooks/use-debts";
+import { useClients } from "@/features/sales/hooks/use-clients";
 import { DebtFormDialog } from "@/features/debts/components/debt-form-dialog";
 import { PaymentFormDialog } from "@/features/debts/components/payment-form-dialog";
 import { formatCurrency } from "@/shared/lib/currency";
@@ -56,8 +57,10 @@ function DeudasPageContent() {
   const t = useTranslations("debts");
   const common = useTranslations("common");
   const { debts, isLoading, error, markWrittenOff, removeDebt } = useDebts();
+  const { clients } = useClients("");
 
   const [filterStatus, setFilterStatus] = useState<string>("active");
+  const [filterClientId, setFilterClientId] = useState<string>("all");
   const [showForm, setShowForm] = useState(false);
   const [paymentDialog, setPaymentDialog] = useState<{
     debtId: string;
@@ -79,8 +82,11 @@ function DeudasPageContent() {
     } else if (filterStatus === "writtenOff") {
       list = debts.filter((d) => d.status === "writtenOff");
     }
+    if (filterClientId !== "all") {
+      list = list.filter((d) => d.clientId === filterClientId);
+    }
     return list;
-  }, [debts, filterStatus]);
+  }, [debts, filterStatus, filterClientId]);
 
   const summary = useMemo(() => {
     const active = debts.filter((d) => d.status === "active");
@@ -115,6 +121,12 @@ function DeudasPageContent() {
       return <Badge>{t("statusPending")}</Badge>;
     }
     return <Badge variant="default">{t("statusPartial")}</Badge>;
+  }
+
+  function isNearDay5(): boolean {
+    const today = new Date();
+    const day = today.getDate();
+    return day >= 1 && day <= 5;
   }
 
   if (error) {
@@ -161,7 +173,7 @@ function DeudasPageContent() {
         </Card>
       </div>
 
-      {/* Filter */}
+      {/* Filters */}
       <div className="flex items-center gap-2">
         <Select value={filterStatus} onValueChange={setFilterStatus}>
           <SelectTrigger className="w-40">
@@ -172,6 +184,17 @@ function DeudasPageContent() {
             <SelectItem value="paid">{t("filterPaid")}</SelectItem>
             <SelectItem value="writtenOff">{t("filterWrittenOff")}</SelectItem>
             <SelectItem value="all">{t("filterAll")}</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={filterClientId} onValueChange={setFilterClientId}>
+          <SelectTrigger className="w-44">
+            <SelectValue placeholder={t("filterClientPlaceholder")} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{common("all")}</SelectItem>
+            {clients.map((c) => (
+              <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>
@@ -230,7 +253,17 @@ function DeudasPageContent() {
                           </Button>
                         )}
                       </TableCell>
-                      <TableCell className="font-medium">{debt.clientName}</TableCell>
+                      <TableCell className="font-medium">
+                        <div className="flex items-center gap-2">
+                          <span>{debt.clientName}</span>
+                          {debt.isCredit && (
+                            <Badge variant="outline" className="text-xs">{t("statusEndOfMonth")}</Badge>
+                          )}
+                          {debt.requiresPaymentBeforeDay5 && isNearDay5() && debt.status === "active" && (
+                            <Badge variant="outline" className="border-amber-500 text-amber-700 bg-amber-50 text-xs">{t("day5Warning")}</Badge>
+                          )}
+                        </div>
+                      </TableCell>
                       <TableCell>{formatCurrency(debt.totalAmount, locale)}</TableCell>
                       <TableCell>{formatCurrency(paid, locale)}</TableCell>
                       <TableCell>

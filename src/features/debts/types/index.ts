@@ -27,6 +27,8 @@ export interface Debt {
   payments: Payment[];
   dueDate: Timestamp;
   status: DebtStatus;
+  isCredit?: boolean;
+  requiresPaymentBeforeDay5?: boolean;
   saleId?: string;
   observations?: string;
   createdBy: string;
@@ -40,6 +42,7 @@ export interface DebtFormData {
   clientName: string;
   totalAmount: number;
   dueDate: Timestamp;
+  isCredit?: boolean;
   observations?: string;
 }
 
@@ -48,5 +51,6 @@ export const debtFormSchema = z.object({
   clientName: z.string().min(1, "El nombre del cliente es obligatorio"),
   totalAmount: z.number().positive("El monto debe ser mayor a 0"),
   dueDate: z.instanceof(Timestamp, { message: "La fecha de vencimiento es obligatoria" }),
+  isCredit: z.boolean().optional(),
   observations: z.string().optional(),
 });
