@@ -1,7 +1,9 @@
 export {
   saleFormSchema,
+  productLineSchema,
   type Sale,
   type SaleFormData,
+  type ProductLine,
 } from "./sale";
 
 export { clientSchema, type Client } from "./client";

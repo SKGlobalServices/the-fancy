@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { toast } from "sonner";
 import { Timestamp } from "firebase/firestore";
-import { CalendarIcon, Loader2 } from "lucide-react";
+import { CalendarIcon, Loader2, Plus, X } from "lucide-react";
 import { format } from "date-fns";
 import { enUS, es } from "date-fns/locale";
 import { useTranslations } from "next-intl";
@@ -42,8 +42,9 @@ import { useEmployees } from "../hooks/use-employees";
 import { useServiceAreas } from "../hooks/use-service-areas";
 import { useServiceTypes } from "../hooks/use-service-types";
 import { usePaymentMethods } from "@/features/payment-methods/hooks/use-payment-methods";
+import { useProducts } from "@/features/products/hooks/use-products";
 import { useAuth } from "@/features/auth/hooks/use-auth";
-import type { Sale } from "../types";
+import type { Sale, ProductLine } from "../types";
 import { saleFormSchema } from "../types";
 import { formatCurrency } from "@/shared/lib/currency";
 
@@ -67,6 +68,7 @@ export function SaleForm({ open, onOpenChange, sale }: SaleFormProps) {
   const { areas } = useServiceAreas(user?.uid ?? "");
   const { types } = useServiceTypes(user?.uid ?? "");
   const { activeMethods: paymentMethods } = usePaymentMethods();
+  const { activeProducts, isLoading: productsLoading } = useProducts(user?.uid ?? "");
   const { addSale, editSale } = useSalesContext();
   const t = useTranslations("sales");
   const common = useTranslations("common");
@@ -78,7 +80,11 @@ export function SaleForm({ open, onOpenChange, sale }: SaleFormProps) {
   const [serviceTypeId, setServiceTypeId] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("");
   const [isCredit, setIsCredit] = useState(false);
+  const [chargeFeeToClient, setChargeFeeToClient] = useState(false);
   const [observations, setObservations] = useState("");
+  const [productLines, setProductLines] = useState<ProductLine[]>([]);
+  const [selectedProductId, setSelectedProductId] = useState("");
+  const [lineQuantity, setLineQuantity] = useState(1);
 
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -100,6 +106,25 @@ export function SaleForm({ open, onOpenChange, sale }: SaleFormProps) {
     return paymentMethods.find((pm) => pm.id === paymentMethod) ?? null;
   }, [paymentMethods, paymentMethod]);
   const paymentFeePct = selectedPaymentMethod?.feePct ?? 0;
+  const totalCharged = chargeFeeToClient ? amount * (1 + paymentFeePct / 100) : amount;
+
+  const productDiscount = useMemo(() => {
+    return productLines.reduce((sum, line) => sum + line.totalDiscount, 0);
+  }, [productLines]);
+
+  const commissionBase = Math.max(0, amount - productDiscount);
+  const employeeShare = commissionBase * 0.5;
+  const businessShare = commissionBase * 0.5;
+
+  const selectedProductForLine = useMemo(() => {
+    if (!selectedProductId) return null;
+    return activeProducts.find((p) => p.id === selectedProductId) ?? null;
+  }, [activeProducts, selectedProductId]);
+
+  const lineTotalPreview = useMemo(() => {
+    if (!selectedProductForLine) return 0;
+    return selectedProductForLine.unitPrice * lineQuantity;
+  }, [selectedProductForLine, lineQuantity]);
 
   // ── Filtered service types by selected area ─────────────
 
@@ -119,6 +144,7 @@ export function SaleForm({ open, onOpenChange, sale }: SaleFormProps) {
       setServiceTypeId(sale.serviceTypeId);
       setPaymentMethod(sale.paymentMethod ?? "");
       setIsCredit(sale.isCredit);
+      setChargeFeeToClient(sale.chargeFeeToClient ?? false);
       setObservations(sale.observations ?? "");
     }
   }, [sale]);
@@ -134,7 +160,11 @@ export function SaleForm({ open, onOpenChange, sale }: SaleFormProps) {
       setServiceTypeId("");
       setPaymentMethod("");
       setIsCredit(false);
+      setChargeFeeToClient(false);
       setObservations("");
+      setProductLines([]);
+      setSelectedProductId("");
+      setLineQuantity(1);
       setErrors({});
       setSubmitError(null);
     }
@@ -183,7 +213,9 @@ export function SaleForm({ open, onOpenChange, sale }: SaleFormProps) {
       paymentMethod,
       paymentFeePct,
       isCredit,
+      chargeFeeToClient: chargeFeeToClient || undefined,
       observations: observations || undefined,
+      productLines: productLines.length > 0 ? productLines : undefined,
     };
 
     try {
@@ -234,6 +266,25 @@ export function SaleForm({ open, onOpenChange, sale }: SaleFormProps) {
     const pm = paymentMethods.find((m) => m.id === methodId);
     return pm?.name ?? methodId;
   }
+
+  const handleAddLine = useCallback(() => {
+    if (!selectedProductForLine || lineQuantity <= 0) return;
+    const line: ProductLine = {
+      productId: selectedProductForLine.id,
+      productName: selectedProductForLine.name,
+      unit: selectedProductForLine.unit,
+      quantity: lineQuantity,
+      unitValue: selectedProductForLine.unitPrice,
+      totalDiscount: selectedProductForLine.unitPrice * lineQuantity,
+    };
+    setProductLines((prev) => [...prev, line]);
+    setSelectedProductId("");
+    setLineQuantity(1);
+  }, [selectedProductForLine, lineQuantity]);
+
+  const handleRemoveLine = useCallback((index: number) => {
+    setProductLines((prev) => prev.filter((_, i) => i !== index));
+  }, []);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -410,10 +461,119 @@ export function SaleForm({ open, onOpenChange, sale }: SaleFormProps) {
                   <span className="text-muted-foreground">{t("form.paymentFee")}</span>
                   <span className="font-medium">{paymentFeePct}%</span>
                 </div>
+                {chargeFeeToClient && paymentFeePct > 0 && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">{t("form.totalCharged")}</span>
+                    <span className="font-medium">{formatCurrency(totalCharged, locale)}</span>
+                  </div>
+                )}
                 {isMakeup && (
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">{t("form.makeupLabel")}</span>
                     <Badge variant="outline">{t("makeup")}</Badge>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Products Section */}
+            {selectedType && (
+              <div className="rounded-lg border bg-muted/50 p-3 space-y-3">
+                <h3 className="text-sm font-medium">{t("products.title")}</h3>
+
+                {/* Add line controls */}
+                <div className="flex items-end gap-2">
+                  <div className="flex-1 space-y-1">
+                    <Label htmlFor="product-select" className="text-xs">{t("products.product")}</Label>
+                    <Select onValueChange={setSelectedProductId} value={selectedProductId}>
+                      <SelectTrigger id="product-select" className="w-full">
+                        <SelectValue placeholder={t("products.selectProduct")} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {productsLoading ? (
+                          <SelectItem value="__loading__" disabled>
+                            {common("loading")}
+                          </SelectItem>
+                        ) : activeProducts.length === 0 ? (
+                          <SelectItem value="__none__" disabled>
+                            {t("products.noProducts")}
+                          </SelectItem>
+                        ) : (
+                          activeProducts.map((product) => (
+                            <SelectItem key={product.id} value={product.id}>
+                              {product.name} — {formatCurrency(product.unitPrice, locale)} /{product.unit}
+                            </SelectItem>
+                          ))
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="w-20 space-y-1">
+                    <Label htmlFor="product-qty" className="text-xs">{t("products.quantity")}</Label>
+                    <Input
+                      id="product-qty"
+                      type="number"
+                      min={1}
+                      value={lineQuantity}
+                      onChange={(e) => setLineQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleAddLine}
+                    disabled={!selectedProductForLine || lineQuantity <= 0}
+                  >
+                    <Plus className="h-4 w-4 mr-1" />
+                    {t("products.addProduct")}
+                  </Button>
+                </div>
+
+                {/* Line items list */}
+                {productLines.length > 0 && (
+                  <div className="space-y-1">
+                    {productLines.map((line, index) => (
+                      <div key={index} className="flex items-center justify-between text-sm bg-background rounded px-2 py-1">
+                        <span className="flex-1">{line.productName}</span>
+                        <span className="text-muted-foreground mx-2">
+                          {line.quantity} × {formatCurrency(line.unitValue, locale)}
+                        </span>
+                        <span className="font-medium min-w-[80px] text-right">
+                          {formatCurrency(line.totalDiscount, locale)}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 w-6 p-0 ml-1 text-muted-foreground hover:text-destructive"
+                          onClick={() => handleRemoveLine(index)}
+                        >
+                          <X className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Summary */}
+                {productLines.length > 0 && (
+                  <div className="border-t pt-2 space-y-1 text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">{t("products.productDiscount")}</span>
+                      <span className="font-medium text-destructive">-{formatCurrency(productDiscount, locale)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">{t("products.commissionBase")}</span>
+                      <span className="font-medium">{formatCurrency(commissionBase, locale)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">{t("products.employeeShare")}</span>
+                      <span className="font-medium">{formatCurrency(employeeShare, locale)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">{t("products.businessShare")}</span>
+                      <span className="font-medium">{formatCurrency(businessShare, locale)}</span>
+                    </div>
                   </div>
                 )}
               </div>
@@ -449,6 +609,23 @@ export function SaleForm({ open, onOpenChange, sale }: SaleFormProps) {
                   <p className="text-sm text-destructive">{getError("paymentMethod")}</p>
                 )}
               </div>
+
+            {/* Charge fee to client */}
+            {paymentFeePct > 0 && (
+              <div className="flex items-center justify-between rounded-lg border p-3">
+                <div className="space-y-0.5">
+                  <Label htmlFor="chargeFeeToClient">{t("form.chargeFeeToClient")}</Label>
+                  <p className="text-xs text-muted-foreground">
+                    {t("form.chargeFeeToClientHint", { fee: paymentFeePct })}
+                  </p>
+                </div>
+                <Switch
+                  id="chargeFeeToClient"
+                  checked={chargeFeeToClient}
+                  onCheckedChange={setChargeFeeToClient}
+                />
+              </div>
+            )}
 
             {/* Is Credit */}
             <div className="flex items-center justify-between rounded-lg border p-3">

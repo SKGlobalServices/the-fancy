@@ -11,12 +11,35 @@ import {
   type Firestore,
   type DocumentData,
 } from "firebase/firestore";
-import type { Sale, SaleFormData } from "../types";
+import type { Sale, SaleFormData, ProductLine } from "../types";
 
 const COLLECTION = "sales";
 
 function mapDoc<T extends { id: string }>(id: string, data: DocumentData): T {
   return { id, ...data } as T;
+}
+
+// ── Derived field helpers ─────────────────────────────────────
+
+function computeProductDiscount(productLines?: ProductLine[]): number {
+  if (!productLines || productLines.length === 0) return 0;
+  return productLines.reduce((sum, line) => sum + line.totalDiscount, 0);
+}
+
+function computeDerivedFields(
+  amount: number,
+  productLines?: ProductLine[],
+): {
+  productDiscount: number;
+  commissionBase: number;
+  employeeShare: number;
+  businessShare: number;
+} {
+  const productDiscount = computeProductDiscount(productLines);
+  const commissionBase = Math.max(0, amount - productDiscount);
+  const employeeShare = commissionBase * 0.5;
+  const businessShare = commissionBase * 0.5;
+  return { productDiscount, commissionBase, employeeShare, businessShare };
 }
 
 // ── Read (real-time) ─────────────────────────────────────────
@@ -64,6 +87,8 @@ export async function createSale(
   const now = Timestamp.now();
   const salesRef = collection(db, COLLECTION);
 
+  const derived = computeDerivedFields(catalogs.typePrice, data.productLines);
+
   const docRef = await addDoc(salesRef, {
     date: data.date,
     clientId: data.clientId,
@@ -79,8 +104,17 @@ export async function createSale(
     paymentMethodName: catalogs.paymentMethodName,
     paymentFeePct: data.paymentFeePct,
     isCredit: data.isCredit,
+    chargeFeeToClient: data.chargeFeeToClient ?? false,
+    totalCharged: data.chargeFeeToClient
+      ? catalogs.typePrice * (1 + data.paymentFeePct / 100)
+      : catalogs.typePrice,
     isMakeup: catalogs.typeIsMakeup,
     observations: data.observations ?? "",
+    productLines: data.productLines ?? [],
+    productDiscount: derived.productDiscount,
+    commissionBase: derived.commissionBase,
+    employeeShare: derived.employeeShare,
+    businessShare: derived.businessShare,
     createdBy: userId,
     createdAt: now,
     updatedAt: now,
@@ -103,8 +137,8 @@ export async function updateSale(
   if (!snap.exists) {
     throw new Error("Venta no encontrada");
   }
-  const existingData = snap.data();
-  if (existingData?.deletedAt != null) {
+  const existingData = snap.data()!;
+  if (existingData.deletedAt != null) {
     throw new Error("No se puede actualizar una venta eliminada");
   }
 
@@ -116,6 +150,27 @@ export async function updateSale(
   // Include paymentFeePct if provided (resolved by caller)
   if (data.paymentFeePct !== undefined) {
     updatePayload.paymentFeePct = data.paymentFeePct;
+  }
+
+  // Re-compute derived fields if productLines changed
+  if (data.productLines !== undefined) {
+    const amount = (existingData.amount as number) ?? 0;
+    const derived = computeDerivedFields(amount, data.productLines);
+    updatePayload.productLines = data.productLines;
+    updatePayload.productDiscount = derived.productDiscount;
+    updatePayload.commissionBase = derived.commissionBase;
+    updatePayload.employeeShare = derived.employeeShare;
+    updatePayload.businessShare = derived.businessShare;
+  }
+
+  // Re-compute totalCharged if chargeFeeToClient toggled
+  if (data.chargeFeeToClient !== undefined) {
+    const amount = (existingData.amount as number) ?? 0;
+    const feePct = (existingData.paymentFeePct as number) ?? 0;
+    updatePayload.chargeFeeToClient = data.chargeFeeToClient;
+    updatePayload.totalCharged = data.chargeFeeToClient
+      ? amount * (1 + feePct / 100)
+      : amount;
   }
 
   await updateDoc(docRef, updatePayload);
