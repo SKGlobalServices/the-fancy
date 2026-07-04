@@ -6,6 +6,7 @@ import {
   employeeSchema,
   serviceAreaSchema,
   serviceTypeSchema,
+  productLineSchema,
 } from "../index";
 
 // ── Helpers ──────────────────────────────────────────────────
@@ -335,6 +336,133 @@ describe("serviceTypeSchema", () => {
       const result = serviceTypeSchema.safeParse({
         ...validServiceType(),
         price: -10,
+      });
+      expect(result.success).toBe(false);
+    });
+  });
+});
+
+// ── productLineSchema ────────────────────────────────────────
+
+describe("productLineSchema", () => {
+  describe("valid data", () => {
+    it("accepts a complete valid product line", () => {
+      const result = productLineSchema.safeParse({
+        productId: "prod-1",
+        productName: "Shampoo",
+        unit: "ml",
+        quantity: 2,
+        unitValue: 25.5,
+        totalDiscount: 51,
+      });
+      expect(result.success).toBe(true);
+    });
+
+    it("accepts zero totalDiscount", () => {
+      const result = productLineSchema.safeParse({
+        productId: "prod-1",
+        productName: "Sample",
+        unit: "unit",
+        quantity: 1,
+        unitValue: 10,
+        totalDiscount: 0,
+      });
+      expect(result.success).toBe(true);
+    });
+  });
+
+  describe("invalid data", () => {
+    it("rejects empty productId", () => {
+      const result = productLineSchema.safeParse({
+        productId: "",
+        productName: "Shampoo",
+        unit: "ml",
+        quantity: 1,
+        unitValue: 25.5,
+        totalDiscount: 25.5,
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it("rejects missing productId", () => {
+      const result = productLineSchema.safeParse({
+        productName: "Shampoo",
+        unit: "ml",
+        quantity: 1,
+        unitValue: 25.5,
+        totalDiscount: 25.5,
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it("rejects empty productName", () => {
+      const result = productLineSchema.safeParse({
+        productId: "prod-1",
+        productName: "",
+        unit: "ml",
+        quantity: 1,
+        unitValue: 25.5,
+        totalDiscount: 25.5,
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it("rejects zero quantity", () => {
+      const result = productLineSchema.safeParse({
+        productId: "prod-1",
+        productName: "Shampoo",
+        unit: "ml",
+        quantity: 0,
+        unitValue: 25.5,
+        totalDiscount: 0,
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it("rejects negative quantity", () => {
+      const result = productLineSchema.safeParse({
+        productId: "prod-1",
+        productName: "Shampoo",
+        unit: "ml",
+        quantity: -1,
+        unitValue: 25.5,
+        totalDiscount: -25.5,
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it("rejects invalid unit", () => {
+      const result = productLineSchema.safeParse({
+        productId: "prod-1",
+        productName: "Shampoo",
+        unit: "liters",
+        quantity: 1,
+        unitValue: 25.5,
+        totalDiscount: 25.5,
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it("rejects negative unitValue", () => {
+      const result = productLineSchema.safeParse({
+        productId: "prod-1",
+        productName: "Shampoo",
+        unit: "ml",
+        quantity: 1,
+        unitValue: -10,
+        totalDiscount: -10,
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it("rejects negative totalDiscount", () => {
+      const result = productLineSchema.safeParse({
+        productId: "prod-1",
+        productName: "Shampoo",
+        unit: "ml",
+        quantity: 1,
+        unitValue: 25.5,
+        totalDiscount: -1,
       });
       expect(result.success).toBe(false);
     });

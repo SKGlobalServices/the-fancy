@@ -43,6 +43,8 @@
     "dashboard": "Dashboard",
     "expenses": "Expenses",
     "sales": "Sales",
+    "payroll": "Payroll",
+    "debts": "Debts",
     "users": "Users",
     "role": "Role"
   },
@@ -164,6 +166,20 @@
       "fees": "Fees",
       "net": "Net Revenue"
     },
+    "products": {
+      "title": "Products",
+      "product": "Product",
+      "quantity": "Quantity",
+      "lineTotal": "Line Total",
+      "addProduct": "Add Product",
+      "removeProduct": "Remove",
+      "productDiscount": "Product Discount",
+      "commissionBase": "Commission Base",
+      "employeeShare": "Employee (50%)",
+      "businessShare": "Business (50%)",
+      "noProducts": "No products",
+      "selectProduct": "Select a product"
+    },
     "columns": {
       "date": "Date",
       "client": "Client",
@@ -173,7 +189,11 @@
       "payment": "Payment",
       "amount": "Amount",
       "credit": "Credit",
-      "makeup": "Makeup"
+      "makeup": "Makeup",
+      "productDiscount": "Prod. Disc.",
+      "commissionBase": "Comm. Base",
+      "employeeShare": "Employee",
+      "businessShare": "Business"
     },
     "filters": {
       "search": "Search sales...",
@@ -222,6 +242,9 @@
       "paymentFee": "Bank fee",
       "makeupLabel": "Makeup service",
       "feeInfo": "Bank fee: {fee}%",
+      "totalCharged": "Total charged",
+      "chargeFeeToClient": "Pass fee to client",
+      "chargeFeeToClientHint": "Client is charged an additional {fee}%",
       "isCredit": "Credit",
       "isCreditHint": "Client pays end of month",
       "observations": "Observations",
@@ -371,6 +394,27 @@
       "paymentMethodDelete": "Failed to deactivate payment method"
     }
   },
+  "payroll": {
+    "title": "Payroll",
+    "description": "Commissions and production by employee",
+    "employee": "Employee",
+    "services": "Services",
+    "commissionBase": "Commission Base",
+    "employeeShare": "Employee (50%)",
+    "businessShare": "Business (50%)",
+    "total": "Total",
+    "noData": "No sales in this period",
+    "summaryEmployees": "Employees",
+    "summaryCommissions": "Commissions",
+    "summaryServices": "Services",
+    "selectMonth": "Month",
+    "selectYear": "Year",
+    "detailDate": "Date",
+    "printReport": "Print",
+    "detailClient": "Client",
+    "detailService": "Service",
+    "detailAmount": "Amount"
+  },
   "categories": {
     "title": "Manage Categories",
     "description": "Create, rename, and delete expense categories",
@@ -466,6 +510,80 @@
       "passwordMin": "Password must be at least 6 characters",
       "displayNameRequired": "Display name is required",
       "rolePermission": "You don't have permission to assign this role"
+    }
+  },
+  "debts": {
+    "title": "Debts",
+    "description": "Manage credits and accounts receivable",
+    "add": "New debt",
+    "recordPayment": "Record payment",
+    "writeOff": "Write off",
+    "statusPending": "Pending",
+    "statusPartial": "Partial",
+    "statusPaid": "Paid",
+    "statusOverdue": "Overdue",
+    "statusWrittenOff": "Written off",
+    "statusEndOfMonth": "End of month",
+    "day5Warning": "Due soon",
+    "filterActive": "Active",
+    "filterPaid": "Paid",
+    "filterWrittenOff": "Written off",
+    "filterAll": "All",
+    "filterClientPlaceholder": "Filter by client",
+    "empty": "No debts registered",
+    "summaryActive": "Active debts",
+    "summaryTotalDebt": "Total owed",
+    "summaryBalance": "Outstanding balance",
+    "paymentHistory": "Payment history",
+    "writeOffTitle": "Mark as uncollectible?",
+    "writeOffDesc": "This will mark {client}'s debt as uncollectible. No more payments can be recorded.",
+    "writeOffConfirm": "Mark as uncollectible",
+    "deleteTitle": "Delete debt?",
+    "deleteDesc": "This will permanently delete {client}'s debt.",
+    "deleteConfirm": "Delete",
+    "table": {
+      "client": "Client",
+      "total": "Total",
+      "paid": "Paid",
+      "balance": "Balance",
+      "dueDate": "Due date",
+      "status": "Status",
+      "actions": "Actions",
+      "date": "Date",
+      "amount": "Amount",
+      "method": "Method",
+      "registeredBy": "Registered by"
+    },
+    "form": {
+      "titleNew": "New debt",
+      "descNew": "Register a new client debt",
+      "client": "Client",
+      "clientPlaceholder": "Select a client",
+      "clientEmpty": "Create a client first",
+      "totalAmount": "Total amount",
+      "dueDate": "Due date",
+      "dueDatePlaceholder": "Select a date",
+      "isCredit": "End-of-month payment",
+      "observations": "Observations",
+      "observationsPlaceholder": "Optional",
+      "submitNew": "Save debt"
+    },
+    "paymentForm": {
+      "title": "Record payment",
+      "desc": "{client}'s debt — Balance: {balance}",
+      "amount": "Payment amount",
+      "date": "Date",
+      "method": "Payment method",
+      "methodPlaceholder": "Select a method",
+      "registeredBy": "Handled by",
+      "registeredByPlaceholder": "Who receives?",
+      "submit": "Record payment",
+      "paymentExceedsBalance": "Payment cannot exceed outstanding balance"
+    },
+    "toast": {
+      "created": "Debt created",
+      "paymentRecorded": "Payment recorded",
+      "error": "Error saving debt"
     }
   }
 }

@@ -1,6 +1,26 @@
 import { z } from "zod";
 import { Timestamp } from "firebase/firestore";
 
+// ── Product Line Types ───────────────────────────────────────
+
+export interface ProductLine {
+  productId: string;
+  productName: string;
+  unit: string;
+  quantity: number;
+  unitValue: number;
+  totalDiscount: number;
+}
+
+export const productLineSchema = z.object({
+  productId: z.string().min(1),
+  productName: z.string().min(1),
+  unit: z.enum(["spoon", "oz", "ml", "unit"]),
+  quantity: z.number().positive("La cantidad debe ser mayor a 0"),
+  unitValue: z.number().min(0),
+  totalDiscount: z.number().min(0),
+});
+
 // ── Interfaces ───────────────────────────────────────────────
 
 export interface Sale {
@@ -20,6 +40,13 @@ export interface Sale {
   isCredit: boolean;
   isMakeup: boolean;
   observations?: string;
+  productLines?: ProductLine[];
+  productDiscount?: number;
+  commissionBase?: number;
+  employeeShare?: number;
+  businessShare?: number;
+  chargeFeeToClient?: boolean;
+  totalCharged?: number;
   createdBy: string;
   createdAt: Timestamp;
   updatedAt: Timestamp;
@@ -36,6 +63,8 @@ export interface SaleFormData {
   paymentFeePct: number;
   isCredit: boolean;
   observations?: string;
+  productLines?: ProductLine[];
+  chargeFeeToClient?: boolean;
 }
 
 // ── Zod Schemas ──────────────────────────────────────────────
@@ -50,4 +79,6 @@ export const saleFormSchema = z.object({
   paymentFeePct: z.number().min(0, "El fee no puede ser negativo"),
   isCredit: z.boolean(),
   observations: z.string().optional(),
+  productLines: z.array(productLineSchema).optional(),
+  chargeFeeToClient: z.boolean().optional(),
 });

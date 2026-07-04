@@ -7,10 +7,12 @@ import {
   getSortedRowModel,
   getFilteredRowModel,
   getPaginationRowModel,
+  getExpandedRowModel,
   createColumnHelper,
   flexRender,
   type SortingState,
   type ColumnFiltersState,
+  type ExpandedState,
 } from "@tanstack/react-table";
 import { format } from "date-fns";
 import { enUS, es } from "date-fns/locale";
@@ -21,6 +23,7 @@ import {
   ChevronsUpDown,
   ChevronLeft,
   ChevronRight,
+  ChevronsRight,
   MoreHorizontal,
   Pencil,
   Trash2,
@@ -115,6 +118,7 @@ export function SalesTable() {
   } = useSalesContext();
 
   const [sorting, setSorting] = useState<SortingState>([]);
+  const [expanded, setExpanded] = useState<ExpandedState>({});
   const [globalFilter, setGlobalFilter] = useState("");
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 25 });
@@ -262,6 +266,46 @@ export function SalesTable() {
         cell: (info) => formatCurrency(info.getValue(), locale),
         enableSorting: true,
       }),
+      columnHelper.accessor("productDiscount", {
+        header: t("columns.productDiscount"),
+        cell: (info) => {
+          const sale = info.row.original;
+          const value = sale.productDiscount ?? 0;
+          return (
+            <span className={value > 0 ? "text-destructive" : "text-muted-foreground"}>
+              {value > 0 ? `-${formatCurrency(value, locale)}` : formatCurrency(value, locale)}
+            </span>
+          );
+        },
+        enableSorting: false,
+      }),
+      columnHelper.accessor("commissionBase", {
+        header: t("columns.commissionBase"),
+        cell: (info) => {
+          const sale = info.row.original;
+          const value = sale.commissionBase ?? sale.amount;
+          return formatCurrency(value, locale);
+        },
+        enableSorting: false,
+      }),
+      columnHelper.accessor("employeeShare", {
+        header: t("columns.employeeShare"),
+        cell: (info) => {
+          const sale = info.row.original;
+          const value = sale.employeeShare ?? sale.amount * 0.5;
+          return formatCurrency(value, locale);
+        },
+        enableSorting: false,
+      }),
+      columnHelper.accessor("businessShare", {
+        header: t("columns.businessShare"),
+        cell: (info) => {
+          const sale = info.row.original;
+          const value = sale.businessShare ?? sale.amount * 0.5;
+          return formatCurrency(value, locale);
+        },
+        enableSorting: false,
+      }),
       columnHelper.accessor("isCredit", {
         header: t("columns.credit"),
         cell: (info) => (
@@ -283,6 +327,25 @@ export function SalesTable() {
           )
         ),
         enableSorting: false,
+      }),
+      columnHelper.display({
+        id: "expander",
+        header: "",
+        cell: ({ row }) => {
+          const hasLines = row.original.productLines && row.original.productLines.length > 0;
+          if (!hasLines) return null;
+          return (
+            <button
+              type="button"
+              onClick={row.getToggleExpandedHandler()}
+              className="p-1 hover:text-foreground text-muted-foreground"
+            >
+              <ChevronsRight
+                className={`h-4 w-4 transition-transform ${row.getIsExpanded() ? "rotate-90" : ""}`}
+              />
+            </button>
+          );
+        },
       }),
       columnHelper.display({
         id: "actions",
@@ -337,11 +400,13 @@ export function SalesTable() {
     columns,
     state: {
       sorting,
+      expanded,
       globalFilter,
       columnFilters,
       pagination,
     },
     onSortingChange: setSorting,
+    onExpandedChange: setExpanded,
     onGlobalFilterChange: setGlobalFilter,
     onColumnFiltersChange: setColumnFilters,
     onPaginationChange: setPagination,
@@ -349,6 +414,8 @@ export function SalesTable() {
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
+    getExpandedRowModel: getExpandedRowModel(),
+    getRowCanExpand: () => true,
     initialState: {
       pagination: { pageIndex: 0, pageSize: 25 },
     },
@@ -376,7 +443,7 @@ export function SalesTable() {
           <Table>
             <TableHeader>
               <TableRow>
-                {Array.from({ length: 9 }).map((_, i) => (
+                {Array.from({ length: 14 }).map((_, i) => (
                   <TableHead key={i}>
                     <Skeleton className="h-4 w-20" />
                   </TableHead>
@@ -386,7 +453,7 @@ export function SalesTable() {
             <TableBody>
               {Array.from({ length: 5 }).map((_, i) => (
                 <TableRow key={i}>
-                  {Array.from({ length: 9 }).map((_, j) => (
+                  {Array.from({ length: 14 }).map((_, j) => (
                     <TableCell key={j}>
                       <Skeleton className="h-4 w-full" />
                     </TableCell>
@@ -724,13 +791,42 @@ export function SalesTable() {
           </TableHeader>
           <TableBody>
             {table.getRowModel().rows.map((row) => (
-              <TableRow key={row.id}>
-                {row.getVisibleCells().map((cell) => (
-                  <TableCell key={cell.id}>
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </TableCell>
-                ))}
-              </TableRow>
+              <>
+                <TableRow key={row.id}>
+                  {row.getVisibleCells().map((cell) => (
+                    <TableCell key={cell.id}>
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </TableCell>
+                  ))}
+                </TableRow>
+                {row.getIsExpanded() && row.original.productLines && row.original.productLines.length > 0 && (
+                  <TableRow key={`${row.id}-detail`} className="bg-muted/30">
+                    <TableCell colSpan={row.getVisibleCells().length} className="p-2">
+                      <div className="px-4 py-2">
+                        <p className="text-xs font-medium text-muted-foreground mb-1">
+                          {t("products.title")}
+                        </p>
+                        <div className="space-y-1">
+                          {row.original.productLines.map((line, idx) => (
+                            <div key={idx} className="flex items-center justify-between text-sm">
+                              <span className="flex-1">{line.productName}</span>
+                              <span className="text-muted-foreground mx-2">
+                                {line.quantity} × {formatCurrency(line.unitValue, locale)}
+                              </span>
+                              <span className="font-medium">
+                                {formatCurrency(line.totalDiscount, locale)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="border-t mt-2 pt-1 text-xs text-muted-foreground">
+                          {t("products.productDiscount")}: {formatCurrency(row.original.productDiscount ?? 0, locale)}
+                        </div>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                )}
+              </>
             ))}
           </TableBody>
         </Table>

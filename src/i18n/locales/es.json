@@ -43,6 +43,8 @@
     "dashboard": "Dashboard",
     "expenses": "Gastos",
     "sales": "Ventas",
+    "payroll": "Nómina",
+    "debts": "Deudas",
     "users": "Usuarios",
     "role": "Rol"
   },
@@ -164,6 +166,20 @@
       "fees": "Comisiones",
       "net": "Ingreso neto"
     },
+    "products": {
+      "title": "Productos",
+      "product": "Producto",
+      "quantity": "Cantidad",
+      "lineTotal": "Total línea",
+      "addProduct": "Agregar producto",
+      "removeProduct": "Quitar",
+      "productDiscount": "Descuento productos",
+      "commissionBase": "Base comisión",
+      "employeeShare": "Empleado (50%)",
+      "businessShare": "Negocio (50%)",
+      "noProducts": "Sin productos",
+      "selectProduct": "Seleccioná un producto"
+    },
     "columns": {
       "date": "Fecha",
       "client": "Cliente",
@@ -173,7 +189,11 @@
       "payment": "Pago",
       "amount": "Monto",
       "credit": "Crédito",
-      "makeup": "Maquillaje"
+      "makeup": "Maquillaje",
+      "productDiscount": "Desc. Prod.",
+      "commissionBase": "Base Com.",
+      "employeeShare": "Empleado",
+      "businessShare": "Negocio"
     },
     "filters": {
       "search": "Buscar ventas...",
@@ -222,6 +242,9 @@
       "paymentFee": "Comisión bancaria",
       "makeupLabel": "Servicio de maquillaje",
       "feeInfo": "Comisión bancaria: {fee}%",
+      "totalCharged": "Total cobrado",
+      "chargeFeeToClient": "Pasar comisión al cliente",
+      "chargeFeeToClientHint": "Al cliente se le cobra un {fee}% adicional",
       "isCredit": "Crédito",
       "isCreditHint": "El cliente paga a fin de mes",
       "observations": "Observaciones",
@@ -371,6 +394,27 @@
       "paymentMethodDelete": "Error al desactivar el método de pago"
     }
   },
+  "payroll": {
+    "title": "Nómina",
+    "description": "Comisiones y producción por empleado",
+    "employee": "Empleado",
+    "services": "Servicios",
+    "commissionBase": "Base Comisión",
+    "employeeShare": "Empleado (50%)",
+    "businessShare": "Negocio (50%)",
+    "total": "Total",
+    "noData": "No hay ventas en este período",
+    "summaryEmployees": "Empleados",
+    "summaryCommissions": "Comisiones",
+    "summaryServices": "Servicios",
+    "selectMonth": "Mes",
+    "selectYear": "Año",
+    "detailDate": "Fecha",
+    "printReport": "Imprimir",
+    "detailClient": "Cliente",
+    "detailService": "Servicio",
+    "detailAmount": "Monto"
+  },
   "categories": {
     "title": "Administrar categorías",
     "description": "Creá, renombrá y eliminá categorías de gastos",
@@ -466,6 +510,80 @@
       "passwordMin": "La contraseña debe tener al menos 6 caracteres",
       "displayNameRequired": "El nombre visible es obligatorio",
       "rolePermission": "No tenés permiso para asignar este rol"
+    }
+  },
+  "debts": {
+    "title": "Deudas",
+    "description": "Control de créditos y cuentas por cobrar",
+    "add": "Nueva deuda",
+    "recordPayment": "Pagar",
+    "writeOff": "Incobrable",
+    "statusPending": "Pendiente",
+    "statusPartial": "Parcial",
+    "statusPaid": "Pagada",
+    "statusOverdue": "Vencida",
+    "statusWrittenOff": "Incobrable",
+    "statusEndOfMonth": "Fin de mes",
+    "day5Warning": "Vence pronto",
+    "filterActive": "Activas",
+    "filterPaid": "Pagadas",
+    "filterWrittenOff": "Incobrables",
+    "filterAll": "Todas",
+    "filterClientPlaceholder": "Filtrar por cliente",
+    "empty": "No hay deudas registradas",
+    "summaryActive": "Deudas activas",
+    "summaryTotalDebt": "Total adeudado",
+    "summaryBalance": "Saldo pendiente",
+    "paymentHistory": "Historial de pagos",
+    "writeOffTitle": "¿Marcar como incobrable?",
+    "writeOffDesc": "Se marcará la deuda de {client} como incobrable. No se podrá registrar más pagos.",
+    "writeOffConfirm": "Marcar incobrable",
+    "deleteTitle": "¿Eliminar deuda?",
+    "deleteDesc": "Se eliminará la deuda de {client}.",
+    "deleteConfirm": "Eliminar",
+    "table": {
+      "client": "Cliente",
+      "total": "Total",
+      "paid": "Pagado",
+      "balance": "Saldo",
+      "dueDate": "Vencimiento",
+      "status": "Estado",
+      "actions": "Acciones",
+      "date": "Fecha",
+      "amount": "Monto",
+      "method": "Método",
+      "registeredBy": "Registrado por"
+    },
+    "form": {
+      "titleNew": "Nueva deuda",
+      "descNew": "Registrá una nueva deuda de cliente",
+      "client": "Cliente",
+      "clientPlaceholder": "Seleccioná un cliente",
+      "clientEmpty": "Primero creá un cliente",
+      "totalAmount": "Monto total",
+      "dueDate": "Fecha de vencimiento",
+      "dueDatePlaceholder": "Seleccioná una fecha",
+      "isCredit": "Paga a fin de mes",
+      "observations": "Observaciones",
+      "observationsPlaceholder": "Opcional",
+      "submitNew": "Guardar deuda"
+    },
+    "paymentForm": {
+      "title": "Registrar pago",
+      "desc": "Deuda de {client} — Saldo: {balance}",
+      "amount": "Monto del pago",
+      "date": "Fecha",
+      "method": "Método de pago",
+      "methodPlaceholder": "Seleccioná un método",
+      "registeredBy": "Registrado por",
+      "registeredByPlaceholder": "¿Quién recibe?",
+      "submit": "Registrar pago",
+      "paymentExceedsBalance": "El pago no puede superar el saldo pendiente"
+    },
+    "toast": {
+      "created": "Deuda creada",
+      "paymentRecorded": "Pago registrado",
+      "error": "Error al guardar"
     }
   }
 }

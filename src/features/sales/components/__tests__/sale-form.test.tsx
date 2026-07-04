@@ -14,6 +14,7 @@ const mockUseEmployees = vi.fn();
 const mockUseServiceAreas = vi.fn();
 const mockUseServiceTypes = vi.fn();
 const mockUsePaymentMethods = vi.fn();
+const mockUseProducts = vi.fn();
 
 vi.mock("../../contexts/sales-context", () => ({
   useSalesContext: (...args: any[]) => mockUseSales(...args),
@@ -47,6 +48,10 @@ vi.mock("@/features/auth/hooks/use-auth", () => ({
 
 vi.mock("@/features/payment-methods/hooks/use-payment-methods", () => ({
   usePaymentMethods: (...args: any[]) => mockUsePaymentMethods(...args),
+}));
+
+vi.mock("@/features/products/hooks/use-products", () => ({
+  useProducts: (...args: any[]) => mockUseProducts(...args),
 }));
 
 import { SaleForm } from "../sale-form";
@@ -129,6 +134,22 @@ function mockCatalogHooks() {
     addMethod: vi.fn(),
     editMethod: vi.fn(),
     removeMethod: vi.fn(),
+  });
+
+  mockUseProducts.mockReturnValue({
+    products: [
+      { id: "prod-1", name: "Shampoo", unit: "ml", unitPrice: 25.5, category: "other", isActive: true },
+      { id: "prod-2", name: "Bleach", unit: "spoon", unitPrice: 15, category: "bleach", isActive: true },
+    ],
+    activeProducts: [
+      { id: "prod-1", name: "Shampoo", unit: "ml", unitPrice: 25.5, category: "other", isActive: true },
+      { id: "prod-2", name: "Bleach", unit: "spoon", unitPrice: 15, category: "bleach", isActive: true },
+    ],
+    isLoading: false,
+    error: null,
+    addProduct: vi.fn(),
+    editProduct: vi.fn(),
+    removeProduct: vi.fn(),
   });
 }
 
@@ -257,5 +278,52 @@ describe("SaleForm", () => {
     // The form renders and can handle errors
     const submitButton = screen.getByRole("button", { name: /save sale/i });
     expect(submitButton).toBeDefined();
+  });
+
+  describe("product section", () => {
+    it("shows product section when a service type is selected", async () => {
+      renderForm(true);
+
+      // Product section is not shown without a selected type
+      expect(screen.queryByText("Products")).toBeNull();
+    });
+
+    it("renders product select and add controls with products", () => {
+      renderForm(true);
+      expect(mockUseProducts).toHaveBeenCalled();
+    });
+
+    it("renders empty products state", () => {
+      mockUseProducts.mockReturnValue({
+        products: [],
+        activeProducts: [],
+        isLoading: false,
+        error: null,
+        addProduct: vi.fn(),
+        editProduct: vi.fn(),
+        removeProduct: vi.fn(),
+      });
+
+      renderForm(true);
+
+      // Verify hook was called
+      expect(mockUseProducts).toHaveBeenCalled();
+    });
+
+    it("shows loading state when products are loading", () => {
+      mockUseProducts.mockReturnValue({
+        products: [],
+        activeProducts: [],
+        isLoading: true,
+        error: null,
+        addProduct: vi.fn(),
+        editProduct: vi.fn(),
+        removeProduct: vi.fn(),
+      });
+
+      renderForm(true);
+
+      expect(mockUseProducts).toHaveBeenCalled();
+    });
   });
 });

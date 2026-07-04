@@ -489,4 +489,142 @@ describe("sale-service", () => {
       ).rejects.toThrow("not-found");
     });
   });
+
+  describe("createSale with products", () => {
+    it("includes productLines array in payload", async () => {
+      mockAddDoc.mockResolvedValue({ id: "sale-with-prods" });
+
+      const formData = {
+        ...createValidFormData(),
+        productLines: [
+          {
+            productId: "prod-1",
+            productName: "Shampoo",
+            unit: "ml" as const,
+            quantity: 2,
+            unitValue: 25.5,
+            totalDiscount: 51,
+          },
+        ],
+      };
+
+      await createSale(createMockDb(), formData, "user-abc", createValidCatalogs());
+
+      const docData = mockAddDoc.mock.calls[0][1];
+      expect(docData.productLines).toHaveLength(1);
+      expect(docData.productLines[0].productId).toBe("prod-1");
+      expect(docData.productLines[0].productName).toBe("Shampoo");
+      expect(docData.productLines[0].unit).toBe("ml");
+      expect(docData.productLines[0].quantity).toBe(2);
+      expect(docData.productLines[0].unitValue).toBe(25.5);
+      expect(docData.productLines[0].totalDiscount).toBe(51);
+    });
+
+    it("computes productDiscount as sum of line totals", async () => {
+      mockAddDoc.mockResolvedValue({ id: "sale-prods" });
+
+      const formData = {
+        ...createValidFormData(),
+        productLines: [
+          { productId: "p1", productName: "A", unit: "ml" as const, quantity: 1, unitValue: 10, totalDiscount: 10 },
+          { productId: "p2", productName: "B", unit: "unit" as const, quantity: 2, unitValue: 20, totalDiscount: 40 },
+        ],
+      };
+
+      await createSale(createMockDb(), formData, "user-abc", createValidCatalogs());
+
+      const docData = mockAddDoc.mock.calls[0][1];
+      expect(docData.productDiscount).toBe(50);
+    });
+
+    it("computes commissionBase as amount minus productDiscount", async () => {
+      mockAddDoc.mockResolvedValue({ id: "sale-prods" });
+
+      const formData = {
+        ...createValidFormData(),
+        productLines: [
+          { productId: "p1", productName: "A", unit: "ml" as const, quantity: 1, unitValue: 25, totalDiscount: 25 },
+        ],
+      };
+
+      const catalogs = { ...createValidCatalogs(), typePrice: 100 };
+      await createSale(createMockDb(), formData, "user-abc", catalogs);
+
+      const docData = mockAddDoc.mock.calls[0][1];
+      expect(docData.productDiscount).toBe(25);
+      expect(docData.commissionBase).toBe(75);
+      expect(docData.employeeShare).toBe(37.5);
+      expect(docData.businessShare).toBe(37.5);
+    });
+
+    it("floors commissionBase at 0 when discount exceeds amount", async () => {
+      mockAddDoc.mockResolvedValue({ id: "sale-prods" });
+
+      const formData = {
+        ...createValidFormData(),
+        productLines: [
+          { productId: "p1", productName: "A", unit: "ml" as const, quantity: 1, unitValue: 200, totalDiscount: 200 },
+        ],
+      };
+
+      const catalogs = { ...createValidCatalogs(), typePrice: 100 };
+      await createSale(createMockDb(), formData, "user-abc", catalogs);
+
+      const docData = mockAddDoc.mock.calls[0][1];
+      expect(docData.commissionBase).toBe(0);
+      expect(docData.employeeShare).toBe(0);
+      expect(docData.businessShare).toBe(0);
+    });
+
+    it("writes empty productLines array and zero derived fields when no products", async () => {
+      mockAddDoc.mockResolvedValue({ id: "sale-no-prods" });
+
+      await createSale(createMockDb(), createValidFormData(), "user-abc", createValidCatalogs());
+
+      const docData = mockAddDoc.mock.calls[0][1];
+      expect(docData.productLines).toEqual([]);
+      expect(docData.productDiscount).toBe(0);
+      expect(docData.commissionBase).toBe(75);
+      expect(docData.employeeShare).toBe(37.5);
+      expect(docData.businessShare).toBe(37.5);
+    });
+  });
+
+  describe("updateSale with productLines", () => {
+    it("re-computes derived fields when productLines are updated", async () => {
+      mockUpdateDoc.mockResolvedValue(undefined);
+      mockGetDoc.mockResolvedValue({
+        exists: true,
+        data: () => ({ deletedAt: null, amount: 100 }),
+      });
+
+      await updateSale(createMockDb(), "sale-1", {
+        productLines: [
+          { productId: "p1", productName: "A", unit: "ml" as const, quantity: 1, unitValue: 30, totalDiscount: 30 },
+        ],
+      });
+
+      const updateData = mockUpdateDoc.mock.calls[0][1];
+      expect(updateData.productLines).toHaveLength(1);
+      expect(updateData.productDiscount).toBe(30);
+      expect(updateData.commissionBase).toBe(70);
+      expect(updateData.employeeShare).toBe(35);
+      expect(updateData.businessShare).toBe(35);
+    });
+
+    it("does not touch derived fields when productLines not in update", async () => {
+      mockUpdateDoc.mockResolvedValue(undefined);
+      mockGetDoc.mockResolvedValue({
+        exists: true,
+        data: () => ({ deletedAt: null }),
+      });
+
+      await updateSale(createMockDb(), "sale-1", { isCredit: true });
+
+      const updateData = mockUpdateDoc.mock.calls[0][1];
+      expect(updateData.productLines).toBeUndefined();
+      expect(updateData.productDiscount).toBeUndefined();
+      expect(updateData.commissionBase).toBeUndefined();
+    });
+  });
 });
