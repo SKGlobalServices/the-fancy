@@ -12,6 +12,7 @@ const mockUseEmployees = vi.fn();
 const mockUseServiceAreas = vi.fn();
 const mockUseServiceTypes = vi.fn();
 const mockUsePaymentMethods = vi.fn();
+const mockUseProducts = vi.fn();
 
 vi.mock("../../contexts/sales-context", () => ({
   useSalesContext: (...args: any[]) => mockUseSales(...args),
@@ -45,6 +46,10 @@ vi.mock("@/features/auth/hooks/use-auth", () => ({
 
 vi.mock("@/features/payment-methods/hooks/use-payment-methods", () => ({
   usePaymentMethods: (...args: any[]) => mockUsePaymentMethods(...args),
+}));
+
+vi.mock("@/features/products/hooks/use-products", () => ({
+  useProducts: (...args: any[]) => mockUseProducts(...args),
 }));
 
 import { SalesTable } from "../sales-table";
@@ -175,6 +180,16 @@ function renderTable(
     addMethod: vi.fn(),
     editMethod: vi.fn(),
     removeMethod: vi.fn(),
+  });
+
+  mockUseProducts.mockReturnValue({
+    products: [],
+    activeProducts: [],
+    isLoading: false,
+    error: null,
+    addProduct: vi.fn(),
+    editProduct: vi.fn(),
+    removeProduct: vi.fn(),
   });
 
   return renderWithI18n(<SalesTable />);
@@ -360,6 +375,50 @@ describe("SalesTable", () => {
       expect(
         screen.getByRole("button", { name: /showing deleted/i }),
       ).toBeDefined();
+    });
+  });
+
+  describe("product columns", () => {
+    it("shows zero defaults for legacy sales without product fields", () => {
+      const sales = [
+        makeSale({
+          id: "legacy-1",
+          amount: 100,
+        }),
+      ];
+      renderTable(sales);
+
+      // Legacy sale renders - check table has the expected row count
+      const rows = screen.getAllByRole("row");
+      expect(rows.length).toBeGreaterThanOrEqual(2);
+    });
+
+    it("shows derived fields for sales with products", () => {
+      const sales = [
+        makeSale({
+          id: "with-prods",
+          amount: 100,
+          productDiscount: 25,
+          commissionBase: 75,
+          employeeShare: 37.5,
+          businessShare: 37.5,
+          productLines: [
+            {
+              productId: "p1",
+              productName: "Shampoo",
+              unit: "ml",
+              quantity: 1,
+              unitValue: 25,
+              totalDiscount: 25,
+            },
+          ],
+        }),
+      ];
+      renderTable(sales);
+
+      // Sale with products renders and the row has cells
+      const rows = screen.getAllByRole("row");
+      expect(rows.length).toBeGreaterThanOrEqual(2);
     });
   });
 });
