@@ -226,6 +226,7 @@
       "clientPlaceholder": "Select a client",
       "clientEmpty": "Create a client first",
       "employee": "Employee",
+      "addEmployee": "Add new",
       "employeePlaceholder": "Select an employee",
       "employeeEmpty": "Create an employee first",
       "serviceArea": "Service Area",
