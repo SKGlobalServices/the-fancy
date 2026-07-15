@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { toast } from "sonner";
 import { Timestamp } from "firebase/firestore";
-import { CalendarIcon, Loader2, Plus, X } from "lucide-react";
+import { CalendarIcon, Loader2, Plus, UserPlus, X } from "lucide-react";
 import { format } from "date-fns";
 import { enUS, es } from "date-fns/locale";
 import { useTranslations } from "next-intl";
@@ -44,6 +44,7 @@ import { useServiceTypes } from "../hooks/use-service-types";
 import { usePaymentMethods } from "@/features/payment-methods/hooks/use-payment-methods";
 import { useProducts } from "@/features/products/hooks/use-products";
 import { useAuth } from "@/features/auth/hooks/use-auth";
+import { EmployeeFormDialog } from "./employee-form-dialog";
 import type { Sale, ProductLine } from "../types";
 import { saleFormSchema } from "../types";
 import { formatCurrency } from "@/shared/lib/currency";
@@ -89,6 +90,7 @@ export function SaleForm({ open, onOpenChange, sale }: SaleFormProps) {
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [showEmployeeForm, setShowEmployeeForm] = useState(false);
 
   const isEditing = !!sale;
 
@@ -178,6 +180,7 @@ export function SaleForm({ open, onOpenChange, sale }: SaleFormProps) {
       serviceAreaId,
       serviceTypeId,
       paymentMethod,
+      paymentFeePct,
       isCredit,
       observations: observations || undefined,
     });
@@ -287,6 +290,7 @@ export function SaleForm({ open, onOpenChange, sale }: SaleFormProps) {
   }, []);
 
   return (
+    <>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[550px]">
         <DialogHeader>
@@ -363,7 +367,19 @@ export function SaleForm({ open, onOpenChange, sale }: SaleFormProps) {
 
             {/* Employee */}
             <div className="space-y-2">
-              <Label htmlFor="employee">{t("form.employee")}</Label>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="employee">{t("form.employee")}</Label>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground"
+                  onClick={() => setShowEmployeeForm(true)}
+                >
+                  <UserPlus className="h-3 w-3 mr-1" />
+                  {t("form.addEmployee")}
+                </Button>
+              </div>
               <Select onValueChange={setEmployeeId} value={employeeId}>
                 <SelectTrigger id="employee" aria-label={t("form.employee")}>
                   <SelectValue placeholder={t("form.employeePlaceholder")} />
@@ -683,5 +699,16 @@ export function SaleForm({ open, onOpenChange, sale }: SaleFormProps) {
         </ScrollArea>
       </DialogContent>
     </Dialog>
+
+    {/* Quick employee creation */}
+    <EmployeeFormDialog
+      open={showEmployeeForm}
+      onOpenChange={setShowEmployeeForm}
+      onCreated={(id) => {
+        setEmployeeId(id);
+        setShowEmployeeForm(false);
+      }}
+    />
+    </>
   );
 }
