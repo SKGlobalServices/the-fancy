@@ -1,7 +1,19 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Calculator, ChevronDown, ChevronRight, DollarSign, Download, Printer } from "lucide-react";
+import {
+  Calculator,
+  ChevronDown,
+  ChevronRight,
+  DollarSign,
+  Download,
+  Printer,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  Banknote,
+  AlertCircle,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useLocale } from "next-intl";
 import { format } from "date-fns";
@@ -10,6 +22,14 @@ import { enUS, es } from "date-fns/locale";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -17,6 +37,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
 import {
   Table,
   TableBody,
@@ -36,6 +57,7 @@ import {
 } from "@tanstack/react-table";
 
 import { SalesProvider, useSalesContext } from "@/features/sales/contexts/sales-context";
+import { useDisbursements } from "@/features/payroll/hooks/use-disbursements";
 import { formatCurrency } from "@/shared/lib/currency";
 import type { Sale } from "@/features/sales/types";
 
@@ -56,13 +78,22 @@ function formatDate(ts: any, localeKey: string): string {
   return format(ts.toDate(), "dd/MM/yyyy", { locale: dateLocale });
 }
 
+interface PaymentMethodBreakdown {
+  method: string;
+  total: number;
+  count: number;
+}
+
 interface EmployeeAggregate {
   employeeId: string;
   employeeName: string;
   serviceCount: number;
+  totalGrossAmount: number;
+  totalProductDiscount: number;
   totalCommissionBase: number;
   employeeShare: number;
   businessShare: number;
+  paymentMethodBreakdown: PaymentMethodBreakdown[];
   sales: Sale[];
 }
 
@@ -87,6 +118,9 @@ function NominaPageContent() {
   const [selectedYear, setSelectedYear] = useState(currentYear);
   const [expanded, setExpanded] = useState<ExpandedState>({});
 
+  const period = `${selectedYear}-${String(selectedMonth + 1).padStart(2, "0")}`;
+  const { disbursements, markPaid, removePaid } = useDisbursements(period);
+
   const monthNames = MONTH_NAMES[locale] ?? MONTH_NAMES.en;
 
   const years = useMemo(() => {
@@ -110,17 +144,33 @@ function NominaPageContent() {
           employeeId: sale.employeeId,
           employeeName: sale.employeeName,
           serviceCount: 0,
+          totalGrossAmount: 0,
+          totalProductDiscount: 0,
           totalCommissionBase: 0,
           employeeShare: 0,
           businessShare: 0,
+          paymentMethodBreakdown: [],
           sales: [],
         });
       }
       const group = grouped.get(key)!;
       group.serviceCount += 1;
+      group.totalGrossAmount += sale.amount;
+      group.totalProductDiscount += sale.productDiscount ?? 0;
       group.totalCommissionBase += sale.commissionBase ?? sale.amount;
       group.employeeShare += sale.employeeShare ?? (sale.commissionBase ?? sale.amount) * 0.5;
       group.businessShare += sale.businessShare ?? (sale.commissionBase ?? sale.amount) * 0.5;
+
+      // Payment method breakdown
+      const method = sale.paymentMethod || "unknown";
+      const existingMethod = group.paymentMethodBreakdown.find((m) => m.method === method);
+      if (existingMethod) {
+        existingMethod.total += sale.amount;
+        existingMethod.count += 1;
+      } else {
+        group.paymentMethodBreakdown.push({ method, total: sale.amount, count: 1 });
+      }
+
       group.sales.push(sale);
     }
 
@@ -128,23 +178,76 @@ function NominaPageContent() {
   }, [sales, selectedMonth, selectedYear]);
 
   const totalServices = employeeData.reduce((sum, e) => sum + e.serviceCount, 0);
+  const totalGross = employeeData.reduce((sum, e) => sum + e.totalGrossAmount, 0);
+  const totalDiscounts = employeeData.reduce((sum, e) => sum + e.totalProductDiscount, 0);
   const totalBase = employeeData.reduce((sum, e) => sum + e.totalCommissionBase, 0);
   const totalEmployee = employeeData.reduce((sum, e) => sum + e.employeeShare, 0);
   const totalBusiness = employeeData.reduce((sum, e) => sum + e.businessShare, 0);
 
+  const [disburseDialogOpen, setDisburseDialogOpen] = useState(false);
+  const [selectedEmployee, setSelectedEmployee] = useState<EmployeeAggregate | null>(null);
+
+  function handleDisburseClick(emp: EmployeeAggregate) {
+    setSelectedEmployee(emp);
+    setDisburseDialogOpen(true);
+  }
+
+  async function confirmDisburse() {
+    if (!selectedEmployee) return;
+    await markPaid({
+      employeeId: selectedEmployee.employeeId,
+      employeeName: selectedEmployee.employeeName,
+      period,
+      totalDisbursed: selectedEmployee.employeeShare,
+      salesIds: selectedEmployee.sales.map((s) => s.id),
+    });
+    setDisburseDialogOpen(false);
+    setSelectedEmployee(null);
+  }
+
   function downloadCSV() {
     const monthName = monthNames[selectedMonth];
-    const rows = [["Empleado", "Servicios", "Base Comisión", "Empleado (50%)", "Negocio (50%)"]];
+    const rows = [
+      [
+        "Empleado",
+        "Servicios",
+        "Monto Bruto",
+        "Desc. Productos",
+        "Base Comisión",
+        "Empleado (50%)",
+        "Negocio (50%)",
+        "Métodos de Pago",
+        "Estado",
+      ],
+    ];
     for (const emp of employeeData) {
+      const disbursed = disbursements.find((d) => d.employeeId === emp.employeeId);
+      const methods = emp.paymentMethodBreakdown
+        .map((m) => `${m.method}: ${m.total.toFixed(2)}`)
+        .join(" | ");
       rows.push([
         emp.employeeName,
         String(emp.serviceCount),
+        emp.totalGrossAmount.toFixed(2),
+        emp.totalProductDiscount.toFixed(2),
         emp.totalCommissionBase.toFixed(2),
         emp.employeeShare.toFixed(2),
         emp.businessShare.toFixed(2),
+        methods,
+        disbursed ? "Pagado" : "Pendiente",
       ]);
     }
-    rows.push(["TOTAL", String(totalServices), totalBase.toFixed(2), totalEmployee.toFixed(2), totalBusiness.toFixed(2)]);
+    rows.push([
+      "TOTAL",
+      String(totalServices),
+      totalGross.toFixed(2),
+      totalDiscounts.toFixed(2),
+      totalBase.toFixed(2),
+      totalEmployee.toFixed(2),
+      totalBusiness.toFixed(2),
+      "",
+      "",
+    ]);
     const csv = rows.map((r) => r.join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -182,6 +285,27 @@ function NominaPageContent() {
         header: t("services"),
         footer: () => totalServices,
       }),
+      columnHelper.accessor("totalGrossAmount", {
+        header: t("grossAmount"),
+        cell: (info) => formatCurrency(info.getValue(), locale),
+        footer: () => formatCurrency(totalGross, locale),
+      }),
+      columnHelper.accessor("totalProductDiscount", {
+        header: t("productDiscounts"),
+        cell: (info) => {
+          const val = info.getValue();
+          return val > 0 ? (
+            <span className="text-destructive">-{formatCurrency(val, locale)}</span>
+          ) : (
+            <span className="text-muted-foreground">-</span>
+          );
+        },
+        footer: () => (
+          <span className="text-destructive">
+            {totalDiscounts > 0 ? `-${formatCurrency(totalDiscounts, locale)}` : "-"}
+          </span>
+        ),
+      }),
       columnHelper.accessor("totalCommissionBase", {
         header: t("commissionBase"),
         cell: (info) => formatCurrency(info.getValue(), locale),
@@ -189,16 +313,63 @@ function NominaPageContent() {
       }),
       columnHelper.accessor("employeeShare", {
         header: t("employeeShare"),
-        cell: (info) => formatCurrency(info.getValue(), locale),
-        footer: () => formatCurrency(totalEmployee, locale),
+        cell: (info) => (
+          <span className="font-medium">{formatCurrency(info.getValue(), locale)}</span>
+        ),
+        footer: () => (
+          <span className="font-medium">{formatCurrency(totalEmployee, locale)}</span>
+        ),
       }),
       columnHelper.accessor("businessShare", {
         header: t("businessShare"),
         cell: (info) => formatCurrency(info.getValue(), locale),
         footer: () => formatCurrency(totalBusiness, locale),
       }),
+      columnHelper.accessor("paymentMethodBreakdown", {
+        header: t("paymentMethods"),
+        cell: (info) => {
+          const breakdown = info.getValue();
+          return (
+            <div className="flex flex-wrap gap-1">
+              {breakdown.map((m) => (
+                <Badge key={m.method} variant="secondary" className="text-xs">
+                  {m.method}: {formatCurrency(m.total, locale)}
+                </Badge>
+              ))}
+            </div>
+          );
+        },
+        footer: () => null,
+      }),
+      columnHelper.accessor("employeeId", {
+        header: t("status"),
+        cell: (info) => {
+          const emp = info.row.original;
+          const disbursed = disbursements.find((d) => d.employeeId === emp.employeeId);
+          if (disbursed) {
+            return (
+              <Badge variant="default" className="bg-green-600 hover:bg-green-700">
+                <CheckCircle2 className="mr-1 h-3 w-3" />
+                {t("paid")}
+              </Badge>
+            );
+          }
+          return (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => handleDisburseClick(emp)}
+              className="h-7 text-xs"
+            >
+              <Clock className="mr-1 h-3 w-3" />
+              {t("markPaid")}
+            </Button>
+          );
+        },
+        footer: () => null,
+      }),
     ],
-    [t, locale, totalServices, totalBase, totalEmployee, totalBusiness],
+    [t, locale, totalServices, totalGross, totalDiscounts, totalBase, totalEmployee, totalBusiness, disbursements],
   );
 
   const table = useReactTable({
@@ -242,7 +413,7 @@ function NominaPageContent() {
           <Table>
             <TableHeader>
               <TableRow>
-                {Array.from({ length: 6 }).map((_, i) => (
+                {Array.from({ length: 9 }).map((_, i) => (
                   <TableHead key={i}>
                     <Skeleton className="h-4 w-20" />
                   </TableHead>
@@ -252,7 +423,7 @@ function NominaPageContent() {
             <TableBody>
               {Array.from({ length: 4 }).map((_, i) => (
                 <TableRow key={i}>
-                  {Array.from({ length: 6 }).map((_, j) => (
+                  {Array.from({ length: 9 }).map((_, j) => (
                     <TableCell key={j}>
                       <Skeleton className="h-4 w-full" />
                     </TableCell>
@@ -315,7 +486,7 @@ function NominaPageContent() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card>
           <CardContent className="flex items-center gap-4 py-4">
             <div className="rounded-full bg-primary/10 p-3">
@@ -324,6 +495,17 @@ function NominaPageContent() {
             <div>
               <p className="text-sm text-muted-foreground">{t("summaryEmployees")}</p>
               <p className="text-2xl font-bold">{employeeData.length}</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="flex items-center gap-4 py-4">
+            <div className="rounded-full bg-primary/10 p-3">
+              <DollarSign className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">{t("summaryGross")}</p>
+              <p className="text-2xl font-bold">{formatCurrency(totalGross, locale)}</p>
             </div>
           </CardContent>
         </Card>
@@ -359,7 +541,7 @@ function NominaPageContent() {
           </p>
         </div>
       ) : (
-        <div className="rounded-md border">
+        <div className="rounded-md border overflow-x-auto">
           <Table>
             <TableHeader>
               {table.getHeaderGroups().map((headerGroup) => (
@@ -400,7 +582,9 @@ function NominaPageContent() {
                                 <th className="text-left py-1 pr-4 font-medium">{t("detailDate")}</th>
                                 <th className="text-left py-1 pr-4 font-medium">{t("detailClient")}</th>
                                 <th className="text-left py-1 pr-4 font-medium">{t("detailService")}</th>
+                                <th className="text-left py-1 pr-4 font-medium">{t("detailPaymentMethod")}</th>
                                 <th className="text-right py-1 pr-4 font-medium">{t("detailAmount")}</th>
+                                <th className="text-right py-1 pr-4 font-medium">{t("detailProductDiscount")}</th>
                                 <th className="text-right py-1 pr-4 font-medium">{t("commissionBase")}</th>
                                 <th className="text-right py-1 font-medium">{t("employeeShare")}</th>
                               </tr>
@@ -411,9 +595,21 @@ function NominaPageContent() {
                                   <td className="py-1.5 pr-4">{formatDate(sale.date, locale)}</td>
                                   <td className="py-1.5 pr-4">{sale.clientName}</td>
                                   <td className="py-1.5 pr-4">{sale.serviceTypeName}</td>
+                                  <td className="py-1.5 pr-4">
+                                    <Badge variant="outline" className="text-xs">
+                                      {sale.paymentMethod}
+                                    </Badge>
+                                  </td>
                                   <td className="py-1.5 pr-4 text-right">{formatCurrency(sale.amount, locale)}</td>
+                                  <td className="py-1.5 pr-4 text-right">
+                                    {(sale.productDiscount ?? 0) > 0 ? (
+                                      <span className="text-destructive">-{formatCurrency(sale.productDiscount ?? 0, locale)}</span>
+                                    ) : (
+                                      <span className="text-muted-foreground">-</span>
+                                    )}
+                                  </td>
                                   <td className="py-1.5 pr-4 text-right">{formatCurrency(sale.commissionBase ?? sale.amount, locale)}</td>
-                                  <td className="py-1.5 text-right">{formatCurrency(sale.employeeShare ?? (sale.commissionBase ?? sale.amount) * 0.5, locale)}</td>
+                                  <td className="py-1.5 text-right font-medium">{formatCurrency(sale.employeeShare ?? (sale.commissionBase ?? sale.amount) * 0.5, locale)}</td>
                                 </tr>
                               ))}
                             </tbody>
@@ -444,6 +640,48 @@ function NominaPageContent() {
           </Table>
         </div>
       )}
+
+      {/* Disburse Dialog */}
+      <Dialog open={disburseDialogOpen} onOpenChange={setDisburseDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("disburseTitle")}</DialogTitle>
+            <DialogDescription>
+              {t("disburseDescription", {
+                employee: selectedEmployee?.employeeName ?? "",
+                amount: selectedEmployee ? formatCurrency(selectedEmployee.employeeShare, locale) : "",
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 text-sm">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">{t("detailServices")}</span>
+              <span className="font-medium">{selectedEmployee?.serviceCount ?? 0}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">{t("grossAmount")}</span>
+              <span className="font-medium">{formatCurrency(selectedEmployee?.totalGrossAmount ?? 0, locale)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">{t("productDiscounts")}</span>
+              <span className="text-destructive">-{formatCurrency(selectedEmployee?.totalProductDiscount ?? 0, locale)}</span>
+            </div>
+            <div className="flex justify-between border-t pt-2">
+              <span className="font-medium">{t("employeeShare")}</span>
+              <span className="font-bold">{formatCurrency(selectedEmployee?.employeeShare ?? 0, locale)}</span>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDisburseDialogOpen(false)}>
+              {t("cancel")}
+            </Button>
+            <Button onClick={confirmDisburse}>
+              <CheckCircle2 className="mr-2 h-4 w-4" />
+              {t("confirmDisburse")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
