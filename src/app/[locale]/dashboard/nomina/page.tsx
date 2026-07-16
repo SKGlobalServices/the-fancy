@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import {
   Calculator,
   ChevronDown,
@@ -72,10 +72,18 @@ const MONTH_NAMES: Record<string, string[]> = {
   ],
 };
 
-function formatDate(ts: any, localeKey: string): string {
-  if (!ts?.toDate) return "";
+function saleDateToDate(ts: Sale["date"]): Date | null {
+  // Las ventas históricas pueden venir de importaciones, pero deben seguir
+  // llegando como Timestamp de Firestore desde el servicio de ventas.
+  if (!ts?.toDate) return null;
+  return ts.toDate();
+}
+
+function formatDate(ts: Sale["date"], localeKey: string): string {
+  const date = saleDateToDate(ts);
+  if (!date) return "";
   const dateLocale = localeKey === "es" ? es : enUS;
-  return format(ts.toDate(), "dd/MM/yyyy", { locale: dateLocale });
+  return format(date, "dd/MM/yyyy", { locale: dateLocale });
 }
 
 interface PaymentMethodBreakdown {
@@ -128,10 +136,43 @@ function NominaPageContent() {
     return Array.from({ length: 5 }, (_, i) => current - 2 + i);
   }, []);
 
+  const latestSalesPeriod = useMemo(() => {
+    let latest: Date | null = null;
+
+    for (const sale of sales) {
+      const saleDate = saleDateToDate(sale.date);
+      if (!saleDate) continue;
+      if (!latest || saleDate > latest) latest = saleDate;
+    }
+
+    return latest ? { month: latest.getMonth(), year: latest.getFullYear() } : null;
+  }, [sales]);
+
+  const hasSelectedPeriodSales = useMemo(
+    () =>
+      sales.some((sale) => {
+        const saleDate = saleDateToDate(sale.date);
+        return (
+          saleDate?.getMonth() === selectedMonth &&
+          saleDate.getFullYear() === selectedYear
+        );
+      }),
+    [sales, selectedMonth, selectedYear],
+  );
+
+  useEffect(() => {
+    if (isLoading || hasSelectedPeriodSales || !latestSalesPeriod) return;
+
+    // Si el mes actual está vacío (por ejemplo julio) pero ya existe data
+    // importada de un mes anterior, mostramos automáticamente ese periodo.
+    setSelectedMonth(latestSalesPeriod.month);
+    setSelectedYear(latestSalesPeriod.year);
+  }, [hasSelectedPeriodSales, isLoading, latestSalesPeriod]);
+
   const employeeData = useMemo(() => {
     const filteredSales = sales.filter((s) => {
-      if (!s.date?.toDate) return false;
-      const d = s.date.toDate();
+      const d = saleDateToDate(s.date);
+      if (!d) return false;
       return d.getMonth() === selectedMonth && d.getFullYear() === selectedYear;
     });
 
