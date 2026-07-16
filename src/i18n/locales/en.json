@@ -61,6 +61,10 @@
     "showDeleted": "Show deleted",
     "showingDeleted": "Showing deleted",
     "hideDeleted": "Hide deleted",
+    "summary": {
+      "period": "Summary for",
+      "autoPeriod": "Latest month with expenses"
+    },
     "columns": {
       "date": "Date",
       "category": "Category",
@@ -161,10 +165,14 @@
     "credit": "Credit",
     "noCredit": "No Credit",
     "makeup": "Makeup",
+    "noMakeup": "No Makeup",
     "manageCatalogs": "Manage Catalogs",
     "summary": {
       "fees": "Fees",
-      "net": "Net Revenue"
+      "net": "Net Revenue",
+      "period": "Summary for",
+      "autoPeriod": "Latest month with sales",
+      "productDiscounts": "Product discounts"
     },
     "products": {
       "title": "Products",
@@ -182,17 +190,26 @@
     },
     "columns": {
       "date": "Date",
+      "receipt": "Receipt",
       "client": "Client",
+      "clientService": "Client / Service",
       "employee": "Employee",
+      "performedBy": "Performed by",
       "serviceArea": "Area",
       "serviceType": "Service",
       "payment": "Payment",
+      "paymentMethod": "Method",
       "amount": "Amount",
+      "values": "Values",
+      "value": "Value",
+      "tip": "Tip",
       "credit": "Credit",
       "makeup": "Makeup",
       "productDiscount": "Prod. Disc.",
       "commissionBase": "Comm. Base",
+      "total": "Total",
       "employeeShare": "Employee",
+      "employeeSharePct": "50%",
       "businessShare": "Business"
     },
     "filters": {
@@ -202,8 +219,10 @@
       "employee": "Employee",
       "client": "Client",
       "serviceArea": "Area",
+      "serviceType": "Service",
       "paymentMethod": "Payment",
-      "credit": "Credit"
+      "credit": "Credit",
+      "makeup": "Makeup"
     },
     "empty": {
       "noSales": "No sales recorded",

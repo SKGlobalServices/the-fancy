@@ -8,6 +8,13 @@ import { useLocale } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -35,6 +42,15 @@ const MONTH_NAMES: Record<string, string[]> = {
   ],
 };
 
+function getSalePeriodKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth()).padStart(2, "0")}`;
+}
+
+function parseSalePeriodKey(periodKey: string): { year: number; month: number } {
+  const [year, month] = periodKey.split("-").map(Number);
+  return { year, month };
+}
+
 export default function VentasPage() {
   return (
     <SalesProvider>
@@ -54,33 +70,76 @@ function VentasPageContent() {
   const [showEmployees, setShowEmployees] = useState(false);
   const [showServices, setShowServices] = useState(false);
   const [showPaymentMethods, setShowPaymentMethods] = useState(false);
+  const [selectedPeriodKey, setSelectedPeriodKey] = useState("auto");
   const t = useTranslations("sales");
   const monthNames = MONTH_NAMES[locale] ?? MONTH_NAMES.en;
 
-  // Calculate current month totals
+  const availablePeriods = useMemo(() => {
+    const periods = new Map<string, { year: number; month: number }>();
+
+    for (const sale of sales) {
+      if (!sale.date?.toDate) continue;
+      const date = sale.date.toDate();
+      periods.set(getSalePeriodKey(date), {
+        year: date.getFullYear(),
+        month: date.getMonth(),
+      });
+    }
+
+    return Array.from(periods.entries())
+      .map(([key, value]) => ({ key, ...value }))
+      .sort((a, b) => b.year - a.year || b.month - a.month);
+  }, [sales]);
+
+  const summaryPeriod = useMemo(() => {
+    const currentPeriodKey = getSalePeriodKey(new Date(currentYear, currentMonth));
+    const hasCurrentMonthSales = availablePeriods.some((p) => p.key === currentPeriodKey);
+
+    if (selectedPeriodKey !== "auto") {
+      return parseSalePeriodKey(selectedPeriodKey);
+    }
+
+    // Si el mes actual no tiene ventas, mostramos el último mes importado.
+    // Esto evita tarjetas en cero cuando la data histórica cargada es de otro mes.
+    if (!hasCurrentMonthSales && availablePeriods[0]) {
+      return {
+        year: availablePeriods[0].year,
+        month: availablePeriods[0].month,
+      };
+    }
+
+    return { year: currentYear, month: currentMonth };
+  }, [availablePeriods, currentMonth, currentYear, selectedPeriodKey]);
+
+  // Calculate selected month totals
   const monthData = useMemo(() => {
     const monthSales = sales.filter((s) => {
       if (!s.date?.toDate) return false;
       const d = s.date.toDate();
-      return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
+      return d.getMonth() === summaryPeriod.month && d.getFullYear() === summaryPeriod.year;
     });
 
     const totalAmount = monthSales.reduce((sum, s) => sum + s.amount, 0);
-    const totalWithFees = monthSales.reduce((sum, s) => {
-      const feeAmount = s.amount * (s.paymentFeePct / 100);
-      return sum + s.amount - feeAmount;
-    }, 0);
-    const totalFeeAmount = totalAmount - totalWithFees;
+    const totalProductDiscount = monthSales.reduce((sum, s) => sum + (s.productDiscount ?? 0), 0);
+    const totalEmployeeCommissions = monthSales.reduce(
+      (sum, s) => sum + (s.employeeShare ?? (s.commissionBase ?? s.amount) * 0.5),
+      0,
+    );
+    const totalBusinessShare = monthSales.reduce(
+      (sum, s) => sum + (s.businessShare ?? (s.commissionBase ?? s.amount) * 0.5),
+      0,
+    );
 
     return {
       totalAmount,
-      totalWithFees,
-      totalFeeAmount,
+      totalProductDiscount,
+      totalEmployeeCommissions,
+      totalBusinessShare,
       count: monthSales.length,
       creditCount: monthSales.filter((s) => s.isCredit).length,
       makeupCount: monthSales.filter((s) => s.isMakeup).length,
     };
-  }, [sales, currentMonth, currentYear]);
+  }, [sales, summaryPeriod.month, summaryPeriod.year]);
 
   return (
     <div className="space-y-6">
@@ -121,20 +180,47 @@ function VentasPageContent() {
       </div>
 
       {/* Month summary bar */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground">
+            {t("summary.period")}{" "}
+            <span className="font-medium text-foreground">
+              {monthNames[summaryPeriod.month]} {summaryPeriod.year}
+            </span>
+          </p>
+          <Select value={selectedPeriodKey} onValueChange={setSelectedPeriodKey}>
+            <SelectTrigger className="w-[210px]" aria-label={t("summary.period")}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="auto">{t("summary.autoPeriod")}</SelectItem>
+              {availablePeriods.map((period) => (
+                <SelectItem key={period.key} value={period.key}>
+                  {monthNames[period.month]} {period.year}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>
           <CardContent className="flex flex-col items-start justify-center py-4">
             <p className="text-sm text-muted-foreground">
-              {monthNames[currentMonth]}
+              {monthNames[summaryPeriod.month]}
             </p>
             <p className="text-2xl font-bold">{formatCurrency(monthData.totalAmount, locale)}</p>
+            {monthData.totalProductDiscount > 0 && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t("summary.productDiscounts")}: -{formatCurrency(monthData.totalProductDiscount, locale)}
+              </p>
+            )}
           </CardContent>
         </Card>
         <Card>
           <CardContent className="flex flex-col items-start justify-center py-4">
             <p className="text-sm text-muted-foreground">{t("summary.fees")}</p>
             <p className="text-xl font-semibold text-destructive">
-              -{formatCurrency(monthData.totalFeeAmount, locale)}
+              -{formatCurrency(monthData.totalEmployeeCommissions, locale)}
             </p>
           </CardContent>
         </Card>
@@ -142,7 +228,7 @@ function VentasPageContent() {
           <CardContent className="flex flex-col items-start justify-center py-4">
             <p className="text-sm text-muted-foreground">{t("summary.net")}</p>
             <p className="text-xl font-semibold">
-              {formatCurrency(monthData.totalWithFees, locale)}
+              {formatCurrency(monthData.totalBusinessShare, locale)}
             </p>
           </CardContent>
         </Card>
@@ -164,6 +250,7 @@ function VentasPageContent() {
             </div>
           </CardContent>
         </Card>
+        </div>
       </div>
 
       {/* Sales Table */}

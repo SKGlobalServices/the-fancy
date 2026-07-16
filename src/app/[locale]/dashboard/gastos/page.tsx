@@ -7,6 +7,13 @@ import { useLocale } from "next-intl";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useAuth } from "@/features/auth/hooks/use-auth";
 import { useExpenses } from "@/features/expenses/hooks/use-expenses";
 import { ExpenseTable } from "@/features/expenses/components/expense-table";
@@ -25,6 +32,15 @@ const MONTH_NAMES: Record<string, string[]> = {
   ],
 };
 
+function getExpensePeriodKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth()).padStart(2, "0")}`;
+}
+
+function parseExpensePeriodKey(periodKey: string): { year: number; month: number } {
+  const [year, month] = periodKey.split("-").map(Number);
+  return { year, month };
+}
+
 export default function GastosPage() {
   const { user } = useAuth();
   const locale = useLocale();
@@ -33,19 +49,60 @@ export default function GastosPage() {
   const { expenses } = useExpenses(currentYear, user?.uid ?? "");
   const [showForm, setShowForm] = useState(false);
   const [showCategories, setShowCategories] = useState(false);
+  const [selectedPeriodKey, setSelectedPeriodKey] = useState("auto");
   const t = useTranslations("expenses");
   const monthNames = MONTH_NAMES[locale] ?? MONTH_NAMES.en;
 
-  // Calculate current month total
-  const monthTotal = useMemo(() => {
-    return expenses
-      .filter((exp) => {
-        if (!exp.fecha?.toDate) return false;
-        const d = exp.fecha.toDate();
-        return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
-      })
-      .reduce((sum, exp) => sum + exp.monto, 0);
-  }, [expenses, currentMonth, currentYear]);
+  const availablePeriods = useMemo(() => {
+    const periods = new Map<string, { year: number; month: number }>();
+
+    for (const expense of expenses) {
+      if (!expense.fecha?.toDate) continue;
+      const date = expense.fecha.toDate();
+      periods.set(getExpensePeriodKey(date), {
+        year: date.getFullYear(),
+        month: date.getMonth(),
+      });
+    }
+
+    return Array.from(periods.entries())
+      .map(([key, value]) => ({ key, ...value }))
+      .sort((a, b) => b.year - a.year || b.month - a.month);
+  }, [expenses]);
+
+  const summaryPeriod = useMemo(() => {
+    const currentPeriodKey = getExpensePeriodKey(new Date(currentYear, currentMonth));
+    const hasCurrentMonthExpenses = availablePeriods.some((p) => p.key === currentPeriodKey);
+
+    if (selectedPeriodKey !== "auto") {
+      return parseExpensePeriodKey(selectedPeriodKey);
+    }
+
+    // Si el mes actual no tiene gastos, mostramos el último mes con data.
+    // Así el resumen no queda en cero cuando estamos revisando importaciones históricas.
+    if (!hasCurrentMonthExpenses && availablePeriods[0]) {
+      return {
+        year: availablePeriods[0].year,
+        month: availablePeriods[0].month,
+      };
+    }
+
+    return { year: currentYear, month: currentMonth };
+  }, [availablePeriods, currentMonth, currentYear, selectedPeriodKey]);
+
+  // Calculate selected month totals
+  const monthData = useMemo(() => {
+    const periodExpenses = expenses.filter((exp) => {
+      if (!exp.fecha?.toDate) return false;
+      const d = exp.fecha.toDate();
+      return d.getMonth() === summaryPeriod.month && d.getFullYear() === summaryPeriod.year;
+    });
+
+    return {
+      total: periodExpenses.reduce((sum, exp) => sum + exp.monto, 0),
+      count: periodExpenses.length,
+    };
+  }, [expenses, summaryPeriod.month, summaryPeriod.year]);
 
   return (
     <div className="space-y-6">
@@ -72,16 +129,34 @@ export default function GastosPage() {
 
       {/* Month summary bar */}
       <Card>
-        <CardContent className="flex items-center justify-between py-4">
-          <div>
+        <CardContent className="flex flex-col gap-4 py-4 md:flex-row md:items-center md:justify-between">
+          <div className="space-y-1">
             <p className="text-sm text-muted-foreground">
-              {monthNames[currentMonth]}
+              {t("summary.period")}{" "}
+              <span className="font-medium text-foreground">
+                {monthNames[summaryPeriod.month]} {summaryPeriod.year}
+              </span>
             </p>
-            <p className="text-2xl font-bold">{formatCurrency(monthTotal, locale)}</p>
+            <p className="text-2xl font-bold">{formatCurrency(monthData.total, locale)}</p>
           </div>
-          <div className="text-right">
-            <p className="text-sm text-muted-foreground">{t("title")}</p>
-            <p className="text-xl font-semibold">{expenses.length}</p>
+          <div className="flex flex-col gap-3 md:items-end">
+            <Select value={selectedPeriodKey} onValueChange={setSelectedPeriodKey}>
+              <SelectTrigger className="w-[220px]" aria-label={t("summary.period")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="auto">{t("summary.autoPeriod")}</SelectItem>
+                {availablePeriods.map((period) => (
+                  <SelectItem key={period.key} value={period.key}>
+                    {monthNames[period.month]} {period.year}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <div className="text-left md:text-right">
+              <p className="text-sm text-muted-foreground">{t("title")}</p>
+              <p className="text-xl font-semibold">{monthData.count}</p>
+            </div>
           </div>
         </CardContent>
       </Card>

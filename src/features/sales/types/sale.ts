@@ -34,8 +34,12 @@ export interface Sale {
   serviceAreaName: string;
   serviceTypeId: string;
   serviceTypeName: string;
+  // Campos opcionales usados por importaciones históricas desde Excel.
+  receiptNumber?: string;
   amount: number;
+  tipAmount?: number;
   paymentMethod: string;
+  paymentMethodName?: string;
   paymentFeePct: number;
   isCredit: boolean;
   isMakeup: boolean;

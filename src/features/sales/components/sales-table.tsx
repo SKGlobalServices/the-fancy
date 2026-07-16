@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { Fragment, useState, useMemo } from "react";
 import {
   useReactTable,
   getCoreRowModel,
@@ -100,6 +100,8 @@ function formatDate(ts: any, localeKey: string): string {
 
 const columnHelper = createColumnHelper<Sale>();
 
+const WRAPPED_COLUMN_IDS = new Set(["clientName", "employeeName", "amount", "paymentMethod"]);
+
 // ── Component ────────────────────────────────────────────────
 
 export function SalesTable() {
@@ -134,8 +136,10 @@ export function SalesTable() {
   const [employeeFilter, setEmployeeFilter] = useState<string>("all");
   const [clientFilter, setClientFilter] = useState<string>("all");
   const [areaFilter, setAreaFilter] = useState<string>("all");
+  const [serviceTypeFilter, setServiceTypeFilter] = useState<string>("all");
   const [paymentFilter, setPaymentFilter] = useState<string>("all");
   const [creditFilter, setCreditFilter] = useState<string>("all");
+  const [makeupFilter, setMakeupFilter] = useState<string>("all");
 
   const { clients } = useClients(user?.uid ?? "");
   const { employees } = useEmployees(user?.uid ?? "");
@@ -169,6 +173,9 @@ export function SalesTable() {
       if (areaFilter !== "all" && sale.serviceAreaId !== areaFilter) {
         return false;
       }
+      if (serviceTypeFilter !== "all" && sale.serviceTypeId !== serviceTypeFilter) {
+        return false;
+      }
       if (paymentFilter !== "all" && sale.paymentMethod !== paymentFilter) {
         return false;
       }
@@ -176,13 +183,19 @@ export function SalesTable() {
         const showCredit = creditFilter === "credit";
         if (sale.isCredit !== showCredit) return false;
       }
+      if (makeupFilter !== "all") {
+        const showMakeup = makeupFilter === "makeup";
+        if (sale.isMakeup !== showMakeup) return false;
+      }
       if (globalFilter) {
         const term = globalFilter.toLowerCase();
         const searchable = [
+          sale.receiptNumber,
           sale.clientName,
           sale.employeeName,
           sale.serviceAreaName,
           sale.serviceTypeName,
+          sale.paymentMethodName,
           sale.observations,
         ]
           .filter(Boolean)
@@ -199,8 +212,10 @@ export function SalesTable() {
     employeeFilter,
     clientFilter,
     areaFilter,
+    serviceTypeFilter,
     paymentFilter,
     creditFilter,
+    makeupFilter,
     globalFilter,
   ]);
 
@@ -214,118 +229,143 @@ export function SalesTable() {
     return map;
   }, [paymentMethods]);
 
-  function getPaymentMethodName(methodId: string): string {
-    return paymentMethodNames.get(methodId) ?? methodId;
-  }
-
   // ── Columns ──────────────────────────────────────────────
 
   const columns = useMemo(
     () => [
+      columnHelper.accessor("receiptNumber", {
+        header: t("columns.receipt"),
+        cell: (info) => info.getValue() || "-",
+        enableSorting: true,
+      }),
       columnHelper.accessor("date", {
         header: t("columns.date"),
         cell: (info) => formatDate(info.getValue(), locale),
         enableSorting: true,
       }),
       columnHelper.accessor("clientName", {
-        header: t("columns.client"),
-        cell: (info) => info.getValue(),
+        header: t("columns.clientService"),
+        cell: (info) => {
+          const sale = info.row.original;
+
+          return (
+            <div className="min-w-[180px] max-w-[320px] space-y-1">
+              <p className="font-medium leading-tight">{info.getValue()}</p>
+              <p className="leading-tight text-muted-foreground">
+                {sale.serviceTypeName}
+              </p>
+            </div>
+          );
+        },
         enableSorting: true,
       }),
       columnHelper.accessor("employeeName", {
-        header: t("columns.employee"),
-        cell: (info) => info.getValue(),
+        header: t("columns.performedBy"),
+        cell: (info) => {
+          const sale = info.row.original;
+
+          return (
+            <div className="min-w-[150px] space-y-1">
+              <p className="font-medium leading-tight">{info.getValue()}</p>
+              <p className="leading-tight text-muted-foreground">
+                {sale.serviceAreaName}
+              </p>
+            </div>
+          );
+        },
         enableSorting: true,
       }),
-      columnHelper.accessor("serviceAreaName", {
-        header: t("columns.serviceArea"),
-        cell: (info) => info.getValue(),
-        enableSorting: true,
-      }),
-      columnHelper.accessor("serviceTypeName", {
-        header: t("columns.serviceType"),
-        cell: (info) => info.getValue(),
+      columnHelper.accessor("amount", {
+        header: t("columns.values"),
+        cell: (info) => {
+          const sale = info.row.original;
+          const productDiscount = sale.productDiscount ?? 0;
+          const commissionBase = sale.commissionBase ?? sale.amount;
+          const employeeShare = sale.employeeShare ?? sale.amount * 0.5;
+
+          return (
+            <div className="min-w-[300px] space-y-1">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                <span>
+                  <span className="text-muted-foreground">{t("columns.value")} </span>
+                  <span className="font-medium">{formatCurrency(info.getValue(), locale)}</span>
+                </span>
+                <span>
+                  <span className="text-muted-foreground">{t("columns.total")} </span>
+                  <span className="font-semibold">{formatCurrency(commissionBase, locale)}</span>
+                </span>
+                <span>
+                  <span className="text-muted-foreground">{t("columns.employeeSharePct")} </span>
+                  <span className="font-semibold">{formatCurrency(employeeShare, locale)}</span>
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                <span className="text-muted-foreground">
+                  {t("columns.tip")}{" "}
+                  <span className="font-medium text-foreground">
+                    {formatCurrency(sale.tipAmount ?? 0, locale)}
+                  </span>
+                </span>
+                <span className="text-muted-foreground">
+                  {t("columns.productDiscount")}{" "}
+                  <span
+                    className={`font-medium ${
+                      productDiscount > 0 ? "text-destructive" : "text-foreground"
+                    }`}
+                  >
+                    {productDiscount > 0
+                      ? `-${formatCurrency(productDiscount, locale)}`
+                      : formatCurrency(productDiscount, locale)}
+                  </span>
+                </span>
+              </div>
+            </div>
+          );
+        },
         enableSorting: true,
       }),
       columnHelper.accessor("paymentMethod", {
-        header: t("columns.payment"),
-        cell: (info) => (
-          <div className="flex flex-col">
-            <span>{getPaymentMethodName(info.getValue())}</span>
-            {info.row.original.paymentFeePct > 0 && (
-              <span className="text-xs text-muted-foreground">
-                {info.row.original.paymentFeePct}%
-              </span>
-            )}
-          </div>
-        ),
-        enableSorting: false,
-      }),
-      columnHelper.accessor("amount", {
-        header: t("columns.amount"),
-        cell: (info) => formatCurrency(info.getValue(), locale),
-        enableSorting: true,
-      }),
-      columnHelper.accessor("productDiscount", {
-        header: t("columns.productDiscount"),
+        header: t("columns.paymentMethod"),
         cell: (info) => {
           const sale = info.row.original;
-          const value = sale.productDiscount ?? 0;
+          // Primero usamos el nombre importado desde Excel; si no existe,
+          // buscamos el catálogo actual para mantener la tabla legible.
+          const methodName =
+            sale.paymentMethodName ??
+            paymentMethodNames.get(info.getValue()) ??
+            info.getValue();
+
           return (
-            <span className={value > 0 ? "text-destructive" : "text-muted-foreground"}>
-              {value > 0 ? `-${formatCurrency(value, locale)}` : formatCurrency(value, locale)}
-            </span>
+            <div className="min-w-[150px] space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-medium leading-tight">{methodName}</span>
+                {sale.paymentFeePct > 0 && (
+                  <span className="text-xs text-muted-foreground">
+                    {sale.paymentFeePct}%
+                  </span>
+                )}
+              </div>
+              {(sale.isCredit || sale.isMakeup) && (
+                <div className="flex flex-wrap gap-1">
+                  {sale.isCredit ? (
+                    <Badge variant="secondary">{t("credit")}</Badge>
+                  ) : null}
+                  {sale.isMakeup ? (
+                    <Badge variant="outline">{t("makeup")}</Badge>
+                  ) : null}
+                </div>
+              )}
+              {sale.businessShare !== undefined && (
+                <p className="text-xs text-muted-foreground">
+                  {t("columns.businessShare")}:{" "}
+                  <span className="font-medium text-foreground">
+                    {formatCurrency(sale.businessShare, locale)}
+                  </span>
+                </p>
+              )}
+            </div>
           );
         },
-        enableSorting: false,
-      }),
-      columnHelper.accessor("commissionBase", {
-        header: t("columns.commissionBase"),
-        cell: (info) => {
-          const sale = info.row.original;
-          const value = sale.commissionBase ?? sale.amount;
-          return formatCurrency(value, locale);
-        },
-        enableSorting: false,
-      }),
-      columnHelper.accessor("employeeShare", {
-        header: t("columns.employeeShare"),
-        cell: (info) => {
-          const sale = info.row.original;
-          const value = sale.employeeShare ?? sale.amount * 0.5;
-          return formatCurrency(value, locale);
-        },
-        enableSorting: false,
-      }),
-      columnHelper.accessor("businessShare", {
-        header: t("columns.businessShare"),
-        cell: (info) => {
-          const sale = info.row.original;
-          const value = sale.businessShare ?? sale.amount * 0.5;
-          return formatCurrency(value, locale);
-        },
-        enableSorting: false,
-      }),
-      columnHelper.accessor("isCredit", {
-        header: t("columns.credit"),
-        cell: (info) => (
-          info.getValue() ? (
-            <Badge variant="secondary">{t("credit")}</Badge>
-          ) : (
-            <span className="text-muted-foreground">-</span>
-          )
-        ),
-        enableSorting: false,
-      }),
-      columnHelper.accessor("isMakeup", {
-        header: t("columns.makeup"),
-        cell: (info) => (
-          info.getValue() ? (
-            <Badge variant="outline">{t("makeup")}</Badge>
-          ) : (
-            <span className="text-muted-foreground">-</span>
-          )
-        ),
         enableSorting: false,
       }),
       columnHelper.display({
@@ -392,7 +432,7 @@ export function SalesTable() {
         ),
       }),
     ],
-    [showDeleted, restoreSale, t, common, locale],
+    [showDeleted, restoreSale, t, common, locale, paymentMethodNames],
   );
 
   const table = useReactTable({
@@ -476,8 +516,10 @@ export function SalesTable() {
     employeeFilter !== "all" ||
     clientFilter !== "all" ||
     areaFilter !== "all" ||
+    serviceTypeFilter !== "all" ||
     paymentFilter !== "all" ||
-    creditFilter !== "all";
+    creditFilter !== "all" ||
+    makeupFilter !== "all";
 
   function clearFilters() {
     setGlobalFilter("");
@@ -486,8 +528,10 @@ export function SalesTable() {
     setEmployeeFilter("all");
     setClientFilter("all");
     setAreaFilter("all");
+    setServiceTypeFilter("all");
     setPaymentFilter("all");
     setCreditFilter("all");
+    setMakeupFilter("all");
   }
 
   if (filteredData.length === 0) {
@@ -673,6 +717,26 @@ export function SalesTable() {
             </Select>
           </div>
 
+          {/* Service type filter */}
+          <div className="w-[180px]">
+            <Label htmlFor="service-type-filter" className="sr-only">
+              {t("filters.serviceType")}
+            </Label>
+            <Select value={serviceTypeFilter} onValueChange={setServiceTypeFilter}>
+              <SelectTrigger id="service-type-filter" aria-label={t("filters.serviceType")}>
+                <SelectValue placeholder={t("filters.serviceType")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{common("all")}</SelectItem>
+                {types.map((type) => (
+                  <SelectItem key={type.id} value={type.id}>
+                    {type.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
           {/* Payment method filter */}
           <div className="w-[160px]">
             <Label htmlFor="pay-filter" className="sr-only">
@@ -706,6 +770,23 @@ export function SalesTable() {
                 <SelectItem value="all">{common("all")}</SelectItem>
                 <SelectItem value="credit">{t("credit")}</SelectItem>
                 <SelectItem value="noCredit">{t("noCredit")}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Makeup filter */}
+          <div className="w-[160px]">
+            <Label htmlFor="makeup-filter" className="sr-only">
+              {t("filters.makeup")}
+            </Label>
+            <Select value={makeupFilter} onValueChange={setMakeupFilter}>
+              <SelectTrigger id="makeup-filter" aria-label={t("filters.makeup")}>
+                <SelectValue placeholder={t("filters.makeup")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{common("all")}</SelectItem>
+                <SelectItem value="makeup">{t("makeup")}</SelectItem>
+                <SelectItem value="noMakeup">{t("noMakeup")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -791,10 +872,13 @@ export function SalesTable() {
           </TableHeader>
           <TableBody>
             {table.getRowModel().rows.map((row) => (
-              <>
+              <Fragment key={row.id}>
                 <TableRow key={row.id}>
                   {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
+                    <TableCell
+                      key={cell.id}
+                      className={WRAPPED_COLUMN_IDS.has(cell.column.id) ? "whitespace-normal" : ""}
+                    >
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </TableCell>
                   ))}
@@ -826,7 +910,7 @@ export function SalesTable() {
                     </TableCell>
                   </TableRow>
                 )}
-              </>
+              </Fragment>
             ))}
           </TableBody>
         </Table>

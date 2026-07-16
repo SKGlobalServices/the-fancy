@@ -61,6 +61,10 @@
     "showDeleted": "Mostrar eliminados",
     "showingDeleted": "Mostrando eliminados",
     "hideDeleted": "Ocultar eliminados",
+    "summary": {
+      "period": "Resumen de",
+      "autoPeriod": "Último mes con gastos"
+    },
     "columns": {
       "date": "Fecha",
       "category": "Categoría",
@@ -161,10 +165,14 @@
     "credit": "Crédito",
     "noCredit": "Sin crédito",
     "makeup": "Maquillaje",
+    "noMakeup": "Sin maquillaje",
     "manageCatalogs": "Administrar catálogos",
     "summary": {
       "fees": "Comisiones",
-      "net": "Ingreso neto"
+      "net": "Ingreso neto",
+      "period": "Resumen de",
+      "autoPeriod": "Último mes con ventas",
+      "productDiscounts": "Desc. productos"
     },
     "products": {
       "title": "Productos",
@@ -182,17 +190,26 @@
     },
     "columns": {
       "date": "Fecha",
+      "receipt": "Recibo",
       "client": "Cliente",
+      "clientService": "Cliente / Servicio",
       "employee": "Empleado",
+      "performedBy": "Realizado por",
       "serviceArea": "Área",
       "serviceType": "Servicio",
       "payment": "Pago",
+      "paymentMethod": "Método",
       "amount": "Monto",
+      "values": "Valores",
+      "value": "Valor",
+      "tip": "Propina",
       "credit": "Crédito",
       "makeup": "Maquillaje",
       "productDiscount": "Desc. Prod.",
       "commissionBase": "Base Com.",
+      "total": "Total",
       "employeeShare": "Empleado",
+      "employeeSharePct": "50%",
       "businessShare": "Negocio"
     },
     "filters": {
@@ -202,8 +219,10 @@
       "employee": "Empleado",
       "client": "Cliente",
       "serviceArea": "Área",
+      "serviceType": "Servicio",
       "paymentMethod": "Pago",
-      "credit": "Crédito"
+      "credit": "Crédito",
+      "makeup": "Maquillaje"
     },
     "empty": {
       "noSales": "No hay ventas registradas",
