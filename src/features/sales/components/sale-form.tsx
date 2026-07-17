@@ -45,7 +45,7 @@ import { usePaymentMethods } from "@/features/payment-methods/hooks/use-payment-
 import { useProducts } from "@/features/products/hooks/use-products";
 import { useAuth } from "@/features/auth/hooks/use-auth";
 import { EmployeeFormDialog } from "./employee-form-dialog";
-import type { Sale, ProductLine } from "../types";
+import type { Sale, ProductLine, SaleServiceLine } from "../types";
 import { saleFormSchema } from "../types";
 import { formatCurrency } from "@/shared/lib/currency";
 
@@ -79,6 +79,7 @@ export function SaleForm({ open, onOpenChange, sale }: SaleFormProps) {
   const [employeeId, setEmployeeId] = useState("");
   const [serviceAreaId, setServiceAreaId] = useState("");
   const [serviceTypeId, setServiceTypeId] = useState("");
+  const [serviceLines, setServiceLines] = useState<SaleServiceLine[]>([]);
   const [paymentMethod, setPaymentMethod] = useState("");
   const [isCredit, setIsCredit] = useState(false);
   const [chargeFeeToClient, setChargeFeeToClient] = useState(false);
@@ -101,7 +102,13 @@ export function SaleForm({ open, onOpenChange, sale }: SaleFormProps) {
     return types.find((t) => t.id === serviceTypeId) ?? null;
   }, [types, serviceTypeId]);
 
-  const amount = selectedType?.price ?? 0;
+  const amount = useMemo(() => {
+    if (serviceLines.length > 0) {
+      return serviceLines.reduce((sum, line) => sum + line.amount, 0);
+    }
+
+    return selectedType?.price ?? 0;
+  }, [selectedType?.price, serviceLines]);
   const isMakeup = selectedType?.isMakeup ?? false;
   const selectedPaymentMethod = useMemo(() => {
     if (!paymentMethod) return null;
@@ -144,10 +151,25 @@ export function SaleForm({ open, onOpenChange, sale }: SaleFormProps) {
       setEmployeeId(sale.employeeId);
       setServiceAreaId(sale.serviceAreaId);
       setServiceTypeId(sale.serviceTypeId);
+      setServiceLines(
+        sale.serviceLines?.length
+          ? sale.serviceLines
+          : [
+              {
+                serviceAreaId: sale.serviceAreaId,
+                serviceAreaName: sale.serviceAreaName,
+                serviceTypeId: sale.serviceTypeId,
+                serviceTypeName: sale.serviceTypeName,
+                amount: sale.amount,
+                isMakeup: sale.isMakeup,
+              },
+            ],
+      );
       setPaymentMethod(sale.paymentMethod ?? "");
       setIsCredit(sale.isCredit);
       setChargeFeeToClient(sale.chargeFeeToClient ?? false);
       setObservations(sale.observations ?? "");
+      setProductLines(sale.productLines ?? []);
     }
   }, [sale]);
 
@@ -160,6 +182,7 @@ export function SaleForm({ open, onOpenChange, sale }: SaleFormProps) {
       setEmployeeId("");
       setServiceAreaId("");
       setServiceTypeId("");
+      setServiceLines([]);
       setPaymentMethod("");
       setIsCredit(false);
       setChargeFeeToClient(false);
@@ -173,12 +196,28 @@ export function SaleForm({ open, onOpenChange, sale }: SaleFormProps) {
   }, [open, sale]);
 
   function validate(): FormErrors {
+    const primaryService = serviceLines[0];
     const result = saleFormSchema.safeParse({
       date: Timestamp.fromDate(date),
       clientId,
       employeeId,
-      serviceAreaId,
-      serviceTypeId,
+      serviceAreaId: primaryService?.serviceAreaId ?? serviceAreaId,
+      serviceTypeId: primaryService?.serviceTypeId ?? serviceTypeId,
+      serviceLines:
+        serviceLines.length > 0
+          ? serviceLines
+          : selectedType && serviceAreaId && serviceTypeId
+            ? [
+                {
+                  serviceAreaId,
+                  serviceAreaName: areas.find((area) => area.id === serviceAreaId)?.name ?? "",
+                  serviceTypeId,
+                  serviceTypeName: selectedType.name,
+                  amount: selectedType.price,
+                  isMakeup: selectedType.isMakeup,
+                },
+              ]
+            : undefined,
       paymentMethod,
       paymentFeePct,
       isCredit,
@@ -207,12 +246,29 @@ export function SaleForm({ open, onOpenChange, sale }: SaleFormProps) {
     setIsSubmitting(true);
     setSubmitError(null);
 
+    const normalizedServiceLines =
+      serviceLines.length > 0
+        ? serviceLines
+        : selectedType
+          ? [
+              {
+                serviceAreaId,
+                serviceAreaName: areas.find((area) => area.id === serviceAreaId)?.name ?? "",
+                serviceTypeId,
+                serviceTypeName: selectedType.name,
+                amount: selectedType.price,
+                isMakeup: selectedType.isMakeup,
+              },
+            ]
+          : [];
+
     const formData = {
       date: Timestamp.fromDate(date),
       clientId,
       employeeId,
-      serviceAreaId,
-      serviceTypeId,
+      serviceAreaId: normalizedServiceLines[0]?.serviceAreaId ?? serviceAreaId,
+      serviceTypeId: normalizedServiceLines[0]?.serviceTypeId ?? serviceTypeId,
+      serviceLines: normalizedServiceLines.length > 0 ? normalizedServiceLines : undefined,
       paymentMethod,
       paymentFeePct,
       isCredit,
@@ -229,8 +285,8 @@ export function SaleForm({ open, onOpenChange, sale }: SaleFormProps) {
         // Resolve catalog names for denormalization
         const client = clients.find((c) => c.id === clientId);
         const employee = employees.find((e) => e.id === employeeId);
-        const area = areas.find((a) => a.id === serviceAreaId);
-        const type = types.find((t) => t.id === serviceTypeId);
+        const area = areas.find((a) => a.id === formData.serviceAreaId);
+        const type = types.find((t) => t.id === formData.serviceTypeId);
         const pm = paymentMethods.find((m) => m.id === paymentMethod);
 
         if (!client || !employee || !area || !type || !pm) {
@@ -287,6 +343,29 @@ export function SaleForm({ open, onOpenChange, sale }: SaleFormProps) {
 
   const handleRemoveLine = useCallback((index: number) => {
     setProductLines((prev) => prev.filter((_, i) => i !== index));
+  }, []);
+
+  const handleAddServiceLine = useCallback(() => {
+    if (!selectedType || !serviceAreaId) return;
+    const area = areas.find((a) => a.id === serviceAreaId);
+    if (!area) return;
+
+    setServiceLines((prev) => [
+      ...prev,
+      {
+        serviceAreaId,
+        serviceAreaName: area.name,
+        serviceTypeId: selectedType.id,
+        serviceTypeName: selectedType.name,
+        amount: selectedType.price,
+        isMakeup: selectedType.isMakeup,
+      },
+    ]);
+    setServiceTypeId("");
+  }, [areas, selectedType, serviceAreaId]);
+
+  const handleRemoveServiceLine = useCallback((index: number) => {
+    setServiceLines((prev) => prev.filter((_, i) => i !== index));
   }, []);
 
   return (
@@ -432,43 +511,78 @@ export function SaleForm({ open, onOpenChange, sale }: SaleFormProps) {
             {/* Service Type */}
             <div className="space-y-2">
               <Label htmlFor="type">{t("form.serviceType")}</Label>
-              <Select
-                onValueChange={setServiceTypeId}
-                value={serviceTypeId}
-                disabled={!serviceAreaId}
-              >
-                <SelectTrigger id="type" aria-label={t("form.serviceType")}>
-                  <SelectValue
-                    placeholder={
-                      !serviceAreaId
-                        ? t("form.typeNoArea")
-                        : t("form.typePlaceholder")
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {filteredTypes.length === 0 ? (
-                    <SelectItem value="__none__" disabled>
-                      {t("form.typeEmpty")}
-                    </SelectItem>
-                  ) : (
-                    filteredTypes.map((type) => (
-                      <SelectItem key={type.id} value={type.id}>
-                        {type.name} — {formatCurrency(type.price, locale)}
-                        {type.isMakeup ? ` (${t("makeup")})` : ""}
+              <div className="flex gap-2">
+                <Select
+                  onValueChange={setServiceTypeId}
+                  value={serviceTypeId}
+                  disabled={!serviceAreaId}
+                >
+                  <SelectTrigger id="type" aria-label={t("form.serviceType")}>
+                    <SelectValue
+                      placeholder={
+                        !serviceAreaId
+                          ? t("form.typeNoArea")
+                          : t("form.typePlaceholder")
+                      }
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {filteredTypes.length === 0 ? (
+                      <SelectItem value="__none__" disabled>
+                        {t("form.typeEmpty")}
                       </SelectItem>
-                    ))
-                  )}
-                </SelectContent>
-              </Select>
+                    ) : (
+                      filteredTypes.map((type) => (
+                        <SelectItem key={type.id} value={type.id}>
+                          {type.name} — {formatCurrency(type.price, locale)}
+                          {type.isMakeup ? ` (${t("makeup")})` : ""}
+                        </SelectItem>
+                      ))
+                    )}
+                  </SelectContent>
+                </Select>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleAddServiceLine}
+                  disabled={!selectedType}
+                >
+                  <Plus className="mr-2 h-4 w-4" />
+                  Agregar
+                </Button>
+              </div>
               {getError("serviceTypeId") && (
                 <p className="text-sm text-destructive">{getError("serviceTypeId")}</p>
               )}
             </div>
 
             {/* Derived values display */}
-            {selectedType && (
+            {(selectedType || serviceLines.length > 0) && (
               <div className="rounded-lg border bg-muted/50 p-3 space-y-1">
+                {serviceLines.length > 0 && (
+                  <div className="mb-2 space-y-1">
+                    {serviceLines.map((line, index) => (
+                      <div key={`${line.serviceTypeId}-${index}`} className="flex items-center justify-between rounded-md bg-background px-2 py-1 text-sm">
+                        <span>
+                          {line.serviceTypeName}
+                          <span className="ml-2 text-xs text-muted-foreground">{line.serviceAreaName}</span>
+                        </span>
+                        <span className="flex items-center gap-2 font-medium">
+                          {formatCurrency(line.amount, locale)}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive"
+                            onClick={() => handleRemoveServiceLine(index)}
+                          >
+                            <X className="h-3 w-3" />
+                          </Button>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">{t("form.amount")}</span>
                   <span className="font-medium">{formatCurrency(amount, locale)}</span>

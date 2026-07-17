@@ -11,7 +11,7 @@ import {
   type Firestore,
   type DocumentData,
 } from "firebase/firestore";
-import type { Sale, SaleFormData, ProductLine } from "../types";
+import type { Sale, SaleFormData, ProductLine, SaleServiceLine } from "../types";
 
 const COLLECTION = "sales";
 
@@ -40,6 +40,30 @@ function computeDerivedFields(
   const employeeShare = commissionBase * 0.5;
   const businessShare = commissionBase * 0.5;
   return { productDiscount, commissionBase, employeeShare, businessShare };
+}
+
+function computeServicesAmount(serviceLines?: SaleServiceLine[], fallbackAmount = 0): number {
+  if (!serviceLines || serviceLines.length === 0) return fallbackAmount;
+  return serviceLines.reduce((sum, line) => sum + line.amount, 0);
+}
+
+function getPrimaryService(
+  serviceLines: SaleServiceLine[] | undefined,
+  catalogs: {
+    areaName: string;
+    typeName: string;
+    typePrice: number;
+    typeIsMakeup: boolean;
+  },
+) {
+  return serviceLines?.[0] ?? {
+    serviceAreaId: "",
+    serviceAreaName: catalogs.areaName,
+    serviceTypeId: "",
+    serviceTypeName: catalogs.typeName,
+    amount: catalogs.typePrice,
+    isMakeup: catalogs.typeIsMakeup,
+  };
 }
 
 // ── Read (real-time) ─────────────────────────────────────────
@@ -86,8 +110,10 @@ export async function createSale(
 ): Promise<string> {
   const now = Timestamp.now();
   const salesRef = collection(db, COLLECTION);
+  const amount = computeServicesAmount(data.serviceLines, catalogs.typePrice);
+  const primaryService = getPrimaryService(data.serviceLines, catalogs);
 
-  const derived = computeDerivedFields(catalogs.typePrice, data.productLines);
+  const derived = computeDerivedFields(amount, data.productLines);
 
   const docRef = await addDoc(salesRef, {
     date: data.date,
@@ -96,19 +122,20 @@ export async function createSale(
     employeeId: data.employeeId,
     employeeName: catalogs.employeeName,
     serviceAreaId: data.serviceAreaId,
-    serviceAreaName: catalogs.areaName,
+    serviceAreaName: primaryService.serviceAreaName,
     serviceTypeId: data.serviceTypeId,
-    serviceTypeName: catalogs.typeName,
-    amount: catalogs.typePrice,
+    serviceTypeName: primaryService.serviceTypeName,
+    serviceLines: data.serviceLines ?? [],
+    amount,
     paymentMethod: data.paymentMethod,
     paymentMethodName: catalogs.paymentMethodName,
     paymentFeePct: data.paymentFeePct,
     isCredit: data.isCredit,
     chargeFeeToClient: data.chargeFeeToClient ?? false,
     totalCharged: data.chargeFeeToClient
-      ? catalogs.typePrice * (1 + data.paymentFeePct / 100)
-      : catalogs.typePrice,
-    isMakeup: catalogs.typeIsMakeup,
+      ? amount * (1 + data.paymentFeePct / 100)
+      : amount,
+    isMakeup: data.serviceLines?.some((line) => line.isMakeup) ?? catalogs.typeIsMakeup,
     observations: data.observations ?? "",
     productLines: data.productLines ?? [],
     productDiscount: derived.productDiscount,
@@ -163,8 +190,29 @@ export async function updateSale(
     updatePayload.businessShare = derived.businessShare;
   }
 
+  // Si una venta se edita con varios servicios, recalculamos el monto total
+  // y dejamos los campos antiguos apuntando al primer servicio para mantener
+  // compatibilidad con tablas/reportes ya existentes.
+  if (data.serviceLines !== undefined && data.serviceLines.length > 0) {
+    const primaryService = data.serviceLines[0];
+    const amount = computeServicesAmount(data.serviceLines);
+    const derived = computeDerivedFields(amount, data.productLines ?? (existingData.productLines as ProductLine[] | undefined));
+
+    updatePayload.serviceAreaId = primaryService.serviceAreaId;
+    updatePayload.serviceAreaName = primaryService.serviceAreaName;
+    updatePayload.serviceTypeId = primaryService.serviceTypeId;
+    updatePayload.serviceTypeName = primaryService.serviceTypeName;
+    updatePayload.serviceLines = data.serviceLines;
+    updatePayload.amount = amount;
+    updatePayload.isMakeup = data.serviceLines.some((line) => line.isMakeup);
+    updatePayload.productDiscount = derived.productDiscount;
+    updatePayload.commissionBase = derived.commissionBase;
+    updatePayload.employeeShare = derived.employeeShare;
+    updatePayload.businessShare = derived.businessShare;
+  }
+
   // Re-compute totalCharged when chargeFeeToClient toggles OR payment method changes
-  const amount = (existingData.amount as number) ?? 0;
+  const amount = (updatePayload.amount as number | undefined) ?? (existingData.amount as number) ?? 0;
   const prevFeePct = (existingData.paymentFeePct as number) ?? 0;
   const newFeePct = data.paymentFeePct ?? prevFeePct;
   const wasChargeToClient = (existingData.chargeFeeToClient as boolean) ?? false;

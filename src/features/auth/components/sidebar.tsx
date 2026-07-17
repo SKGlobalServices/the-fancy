@@ -12,6 +12,7 @@ import {
   ShoppingCart,
   Landmark,
   Calculator,
+  FileText,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
@@ -46,6 +47,12 @@ const navItems = [
     labelKey: "sidebar.debts",
     href: "/dashboard/deudas",
     icon: Landmark,
+    requiredRole: null as string | null,
+  },
+  {
+    labelKey: "sidebar.invoices",
+    href: "/dashboard/facturas",
+    icon: FileText,
     requiredRole: null as string | null,
   },
   {

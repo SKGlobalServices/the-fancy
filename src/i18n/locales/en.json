@@ -45,6 +45,7 @@
     "sales": "Sales",
     "payroll": "Payroll",
     "debts": "Debts",
+    "invoices": "Invoices",
     "users": "Users",
     "role": "Role"
   },

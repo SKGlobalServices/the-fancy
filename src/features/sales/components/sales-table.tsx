@@ -29,6 +29,7 @@ import {
   Trash2,
   RotateCcw,
   ShoppingCart,
+  FileText,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useLocale } from "next-intl";
@@ -85,8 +86,12 @@ import { useServiceTypes } from "../hooks/use-service-types";
 import { usePaymentMethods } from "@/features/payment-methods/hooks/use-payment-methods";
 import { SaleForm } from "./sale-form";
 import { useAuth } from "@/features/auth/hooks/use-auth";
+import { useInvoices } from "@/features/invoices/hooks/use-invoices";
+import { useInvoiceSettings } from "@/features/invoices/hooks/use-invoice-settings";
+import type { InvoiceFormData } from "@/features/invoices/types";
 import type { Sale } from "../types";
 import { formatCurrency } from "@/shared/lib/currency";
+import { toast } from "sonner";
 
 // ── Helpers ──────────────────────────────────────────────────
 
@@ -94,6 +99,14 @@ function formatDate(ts: any, localeKey: string): string {
   if (!ts?.toDate) return "";
   const dateLocale = localeKey === "es" ? es : enUS;
   return format(ts.toDate(), "dd/MM/yyyy", { locale: dateLocale });
+}
+
+function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function nextInvoiceNumber(count: number): string {
+  return `INV${String(count + 1).padStart(4, "0")}`;
 }
 
 // ── Column Helper ────────────────────────────────────────────
@@ -146,6 +159,8 @@ export function SalesTable() {
   const { areas } = useServiceAreas(user?.uid ?? "");
   const { types } = useServiceTypes(user?.uid ?? "");
   const { activeMethods: paymentMethods } = usePaymentMethods();
+  const { invoices, createInvoice } = useInvoices(user?.uid ?? "");
+  const { settings } = useInvoiceSettings(user?.uid ?? "");
 
   const t = useTranslations("sales");
   const common = useTranslations("common");
@@ -195,6 +210,7 @@ export function SalesTable() {
           sale.employeeName,
           sale.serviceAreaName,
           sale.serviceTypeName,
+          ...(sale.serviceLines?.map((line) => `${line.serviceAreaName} ${line.serviceTypeName}`) ?? []),
           sale.paymentMethodName,
           sale.observations,
         ]
@@ -251,9 +267,20 @@ export function SalesTable() {
           return (
             <div className="min-w-[180px] max-w-[320px] space-y-1">
               <p className="font-medium leading-tight">{info.getValue()}</p>
-              <p className="leading-tight text-muted-foreground">
-                {sale.serviceTypeName}
-              </p>
+              <div className="space-y-0.5 leading-tight text-muted-foreground">
+                {(sale.serviceLines?.length ? sale.serviceLines : [
+                  {
+                    serviceTypeName: sale.serviceTypeName,
+                    serviceAreaName: sale.serviceAreaName,
+                    amount: sale.amount,
+                  },
+                ]).map((line, index) => (
+                  <p key={`${line.serviceTypeName}-${index}`}>
+                    {line.serviceTypeName}
+                    <span className="ml-1 text-xs">· {formatCurrency(line.amount, locale)}</span>
+                  </p>
+                ))}
+              </div>
             </div>
           );
         },
@@ -411,6 +438,14 @@ export function SalesTable() {
                 <>
                   <DropdownMenuItem
                     onClick={() => {
+                      void handleCreateInvoiceFromSale(row.original);
+                    }}
+                  >
+                    <FileText className="mr-2 h-4 w-4" />
+                    Crear factura
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => {
                       setEditingSale(row.original);
                       setShowForm(true);
                     }}
@@ -532,6 +567,56 @@ export function SalesTable() {
     setPaymentFilter("all");
     setCreditFilter("all");
     setMakeupFilter("all");
+  }
+
+  async function handleCreateInvoiceFromSale(sale: Sale) {
+    if (!settings) {
+      toast.error("La configuración de facturación todavía está cargando");
+      return;
+    }
+
+    const client = clients.find((item) => item.id === sale.clientId);
+    const services = sale.serviceLines?.length
+      ? sale.serviceLines
+      : [
+          {
+            serviceTypeName: sale.serviceTypeName,
+            serviceAreaName: sale.serviceAreaName,
+            amount: sale.amount,
+          },
+        ];
+
+    const invoice: InvoiceFormData = {
+      documentType: "invoice",
+      number: nextInvoiceNumber(invoices.filter((item) => item.documentType === "invoice").length),
+      status: sale.isCredit ? "sent" : "paid",
+      currency: settings.defaultCurrency,
+      customer: {
+        name: sale.clientName,
+        phone: client?.phone ?? "",
+        email: "",
+        address: client?.notes ?? "",
+      },
+      issueDate: sale.date?.toDate ? sale.date.toDate().toISOString().slice(0, 10) : todayIso(),
+      dueDateLabel: sale.isCredit ? "On receipt" : "Paid",
+      lines: services.map((line) => ({
+        description: line.serviceTypeName,
+        details: line.serviceAreaName,
+        quantity: 1,
+        unitPrice: line.amount,
+      })),
+      discountAmount: sale.productDiscount ?? 0,
+      taxName: settings.taxName,
+      taxRate: settings.taxRate,
+      paidAmount: sale.isCredit ? 0 : Math.max(0, sale.amount - (sale.productDiscount ?? 0)),
+      notes: sale.receiptNumber
+        ? `Generada desde venta recibo ${sale.receiptNumber}. ${sale.observations ?? ""}`.trim()
+        : sale.observations ?? "",
+      terms: settings.terms,
+    };
+
+    await createInvoice(invoice);
+    toast.success(`Factura ${invoice.number} creada desde ventas`);
   }
 
   if (filteredData.length === 0) {
